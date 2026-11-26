@@ -51,12 +51,12 @@ export const WhatsAppSettingsView: React.FC<WhatsAppSettingsViewProps> = ({
     };
   }, [session?.status, session?.qr_data]);
 
-  // Poll status while qr_pending so QR appears and flips to connected automatically on scan
+  // Poll status while qr_pending so QR appears and flips to connected quickly on scan
   useEffect(() => {
     if (session?.status !== 'qr_pending') return;
     const timer = setInterval(() => {
       onRefresh().catch(() => {});
-    }, 2000);
+    }, 1000);
     return () => clearInterval(timer);
   }, [session?.status, onRefresh]);
 
@@ -228,7 +228,6 @@ export const WhatsAppSettingsView: React.FC<WhatsAppSettingsViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
                     onClick={handleDisconnect}
                     className="glass-inner pill-press inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-red-600"
                   >

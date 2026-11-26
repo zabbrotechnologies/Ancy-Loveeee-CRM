@@ -7,6 +7,7 @@ const AUTH_DIR = path.join(__dirname, '..', '.whatsapp-auth');
 let sock = null;
 let pairingInProgress = false;
 let lastError = null;
+let cachedVersion = null;
 
 function formatJid(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -38,15 +39,19 @@ async function initSocket() {
     const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-    let version;
-    try {
-      const v = await fetchLatestBaileysVersion();
-      version = v.version;
-    } catch {
-      version = undefined;
+
+    if (!cachedVersion) {
+      try {
+        const v = await Promise.race([
+          fetchLatestBaileysVersion(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 2000)),
+        ]);
+        cachedVersion = v.version;
+      } catch {
+        cachedVersion = undefined;
+      }
     }
 
-    // Minimal silent logger
     const logger = {
       level: 'silent',
       trace: () => {},
@@ -59,12 +64,20 @@ async function initSocket() {
     };
 
     sock = makeWASocket({
-      version,
+      version: cachedVersion,
       auth: state,
       printQRInTerminal: false,
       logger,
-      browser: ['DollShop CRM', 'Chrome', '1.0.0'],
-      connectTimeoutMs: 20_000,
+      browser: ['Ancy Loveeee CRM', 'Chrome', '1.0.0'],
+      // Skip heavy chat history sync so phone finishes linking in 1-2s
+      syncFullHistory: false,
+      shouldSyncHistoryMessage: () => false,
+      markOnlineOnConnect: false,
+      generateHighQualityLinkPreview: false,
+      connectTimeoutMs: 15_000,
+      defaultQueryTimeoutMs: 15_000,
+      keepAliveIntervalMs: 25_000,
+      getMessage: async () => undefined,
     });
 
     sock.ev.on('creds.update', saveCreds);
@@ -98,6 +111,7 @@ async function initSocket() {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         const errMsg = lastDisconnect?.error?.message || 'Connection closed';
         const loggedOut = statusCode === DisconnectReason.loggedOut;
+        const restartRequired = statusCode === DisconnectReason.restartRequired;
         pairingInProgress = false;
 
         if (loggedOut) {
@@ -111,11 +125,11 @@ async function initSocket() {
             qr_data: null,
           });
         } else {
-          lastError = errMsg;
-          // Auto-reconnect only if creds already exist (persisted session)
+          lastError = restartRequired ? null : errMsg;
           const credsExist = fs.existsSync(path.join(AUTH_DIR, 'creds.json'));
           if (credsExist) {
-            setTimeout(() => initSocket(), 3000);
+            // Reconnect immediately on 515 restartRequired after QR scan
+            setTimeout(() => initSocket(), restartRequired ? 50 : 1500);
           } else {
             await db.updateWhatsappSession({
               status: 'disconnected',
@@ -139,7 +153,6 @@ async function restoreIfPaired() {
   if (fs.existsSync(path.join(AUTH_DIR, 'creds.json'))) {
     await initSocket();
   } else {
-    // Ensure DB does not falsely report connected without real auth creds
     const session = await db.getWhatsappSession();
     if (session && session.status !== 'disconnected') {
       await db.updateWhatsappSession({
@@ -167,7 +180,6 @@ async function requestQrPairing() {
     qr_data: null,
     anti_ban_mode: true,
   });
-  // Start Baileys in background; QR arrives via connection.update
   initSocket();
   return db.getWhatsappSession();
 }
@@ -203,7 +215,12 @@ async function sendMessage(phone, text) {
     throw new Error('WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.');
   }
   const jid = formatJid(phone);
-  await sock.sendMessage(jid, { text });
+  await Promise.race([
+    sock.sendMessage(jid, { text }),
+    new Promise((_, rej) =>
+      setTimeout(() => rej(new Error('WhatsApp send timed out. Please check connection.')), 12_000)
+    ),
+  ]);
   return { ok: true, jid };
 }
 

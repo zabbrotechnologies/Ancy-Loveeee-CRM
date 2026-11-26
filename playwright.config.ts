@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: './tests',
   timeout: 30_000,
   retries: 0,
+  workers: 1,
   use: {
     baseURL: 'http://localhost:5000',
     headless: true,
