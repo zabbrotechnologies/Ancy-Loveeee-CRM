@@ -364,6 +364,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     {d.name} — ₹{d.price.toLocaleString('en-IN')} ({d.stock_qty} in stock)
                   </option>
                 ))}
+                <option value={-1}>Others (type custom doll)</option>
               </select>
             </div>
             <div className="w-24">
