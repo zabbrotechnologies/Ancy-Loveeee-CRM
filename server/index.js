@@ -6,6 +6,7 @@ const express = require('express');
 const cors = require('cors');
 const db = require('./db');
 const whatsapp = require('./whatsapp');
+const { generateInvoicePdfBuffer } = require('./invoicePdf');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -377,14 +378,20 @@ app.post('/api/orders', async (req, res) => {
     const created = await db.createOrderAtomic(orderPayload, items, null);
 
     if (sendWhatsappConnected) {
-      const receiptText = `DollShop Boutique: Invoice ${created.invoice_no} for ${created.customer_name} (${created.doll_summary}). Paid: ₹${created.amount_paid.toLocaleString('en-IN')}, Balance: ₹${created.balance.toLocaleString('en-IN')}.`;
+      const receiptText = `Ancy Loveeee: Invoice ${created.invoice_no} for ${created.customer_name} (${created.doll_summary}). Paid: ₹${created.amount_paid.toLocaleString('en-IN')}, Balance: ₹${created.balance.toLocaleString('en-IN')}.`;
       try {
-        await whatsapp.sendMessage(created.customer_whatsapp, receiptText);
+        const pdfBuffer = generateInvoicePdfBuffer(created);
+        await whatsapp.sendDocument(
+          created.customer_whatsapp,
+          pdfBuffer,
+          `${created.invoice_no}-Ancy-Loveeee.pdf`,
+          receiptText
+        );
         await db.logWhatsappMessage({
           order_id: created.id,
           type: 'receipt',
           phone: created.customer_whatsapp,
-          message: receiptText,
+          message: `${receiptText} [PDF Attached]`,
           status: 'sent',
         });
       } catch (waErr) {

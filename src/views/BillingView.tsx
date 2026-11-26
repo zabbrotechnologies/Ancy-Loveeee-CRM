@@ -122,9 +122,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
     const lineItems = record?.items || cart;
 
     doc.setFontSize(18);
-    doc.text('DollShop Boutique', 20, 22);
+    doc.text('Ancy Loveeee', 20, 22);
     doc.setFontSize(10);
-    doc.text('Official Sales Invoice & Gift Receipt', 20, 29);
+    doc.text('Handcrafted Dolls, Collectibles & Gift Boutique — Official Invoice', 20, 29);
     doc.line(20, 34, 190, 34);
 
     doc.setFontSize(11);

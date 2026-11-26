@@ -224,6 +224,26 @@ async function sendMessage(phone, text) {
   return { ok: true, jid };
 }
 
+async function sendDocument(phone, buffer, fileName, caption) {
+  const session = await db.getWhatsappSession();
+  if (!sock || session.status !== 'connected') {
+    throw new Error('WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.');
+  }
+  const jid = formatJid(phone);
+  await Promise.race([
+    sock.sendMessage(jid, {
+      document: buffer,
+      mimetype: 'application/pdf',
+      fileName,
+      caption,
+    }),
+    new Promise((_, rej) =>
+      setTimeout(() => rej(new Error('WhatsApp PDF send timed out. Please check connection.')), 15_000)
+    ),
+  ]);
+  return { ok: true, jid };
+}
+
 function getLastError() {
   return lastError;
 }
@@ -233,5 +253,6 @@ module.exports = {
   requestQrPairing,
   disconnectSession,
   sendMessage,
+  sendDocument,
   getLastError,
 };
