@@ -8,11 +8,13 @@ import type {
   WhatsAppSession,
 } from './types';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const token = sessionStorage.getItem('dollshop_token');
   const authHeader: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-  const res = await fetch(url, {
+  const res = await fetch(`${API_BASE}${url}`, {
     headers: {
       'Content-Type': 'application/json',
       ...authHeader,
