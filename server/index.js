@@ -48,10 +48,10 @@ app.use(express.json({ limit: '512kb' }));
 
 const revokedTokens = new Set();
 
-// Signed stateless token helpers
+// Signed stateless token helpers (persists until explicit logout)
 function issueToken(adminId) {
   const payload = Buffer.from(
-    JSON.stringify({ sub: adminId, exp: Date.now() + 1000 * 60 * 60 * 24 * 7 })
+    JSON.stringify({ sub: adminId, exp: Date.now() + 1000 * 60 * 60 * 24 * 365 * 10 })
   ).toString('base64url');
   const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
   return `${payload}.${sig}`;

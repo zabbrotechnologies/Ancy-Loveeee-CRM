@@ -22,7 +22,7 @@ import { WhatsAppSettingsView } from './views/WhatsAppSettingsView';
 export function App() {
   const [admin, setAdmin] = useState<AdminUser | null>(() => {
     try {
-      const saved = sessionStorage.getItem('dollshop_admin');
+      const saved = localStorage.getItem('dollshop_admin');
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
@@ -65,16 +65,16 @@ export function App() {
   }, []);
 
   const handleLoginSuccess = (adminUser: AdminUser, token: string) => {
-    sessionStorage.setItem('dollshop_admin', JSON.stringify(adminUser));
-    sessionStorage.setItem('dollshop_token', token);
+    localStorage.setItem('dollshop_admin', JSON.stringify(adminUser));
+    localStorage.setItem('dollshop_token', token);
     setAdmin(adminUser);
     setActiveSection('dashboard');
   };
 
   const handleExitCrm = () => {
     api.logout();
-    sessionStorage.removeItem('dollshop_admin');
-    sessionStorage.removeItem('dollshop_token');
+    localStorage.removeItem('dollshop_admin');
+    localStorage.removeItem('dollshop_token');
     setAdmin(null);
   };
 

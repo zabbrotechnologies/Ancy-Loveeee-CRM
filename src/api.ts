@@ -11,7 +11,7 @@ import type {
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const token = sessionStorage.getItem('dollshop_token');
+  const token = localStorage.getItem('dollshop_token');
   const authHeader: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
   const res = await fetch(`${API_BASE}${url}`, {
@@ -24,8 +24,8 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   });
 
   if (res.status === 401 && !url.includes('/api/admin/login')) {
-    sessionStorage.removeItem('dollshop_admin');
-    sessionStorage.removeItem('dollshop_token');
+    localStorage.removeItem('dollshop_admin');
+    localStorage.removeItem('dollshop_token');
     window.dispatchEvent(new CustomEvent('dollshop:unauthorized'));
   }
 
