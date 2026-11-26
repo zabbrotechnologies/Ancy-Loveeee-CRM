@@ -259,17 +259,6 @@ function normalizeDollRow(row) {
   };
 }
 
-function formatDateOnly(val) {
-  if (!val) return '';
-  if (val instanceof Date) {
-    return val.toISOString().slice(0, 10);
-  }
-  const s = String(val);
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : d.toISOString().slice(0, 10);
-}
-
 function normalizeOrderRow(row) {
   return {
     ...row,
@@ -280,8 +269,8 @@ function normalizeOrderRow(row) {
     total_amount: Number(row.total_amount || 0),
     amount_paid: Number(row.amount_paid || 0),
     balance: Number(row.balance || 0),
-    payment_date: formatDateOnly(row.payment_date),
-    followup_date: formatDateOnly(row.followup_date),
+    payment_date: row.payment_date ? String(row.payment_date).slice(0, 10) : '',
+    followup_date: row.followup_date ? String(row.followup_date).slice(0, 10) : '',
   };
 }
 
