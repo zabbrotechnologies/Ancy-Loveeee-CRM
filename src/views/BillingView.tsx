@@ -453,7 +453,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       className="glass-inner inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-[#0F0F11] hover:bg-white"
                     >
                       <Plus className="h-4 w-4" />
-                      <span>Add Doll</span>
+                      <span>Add Product</span>
                     </button>
                   )}
                 </div>
