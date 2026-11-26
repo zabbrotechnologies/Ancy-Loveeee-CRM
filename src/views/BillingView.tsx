@@ -1,0 +1,569 @@
+import React, { useMemo, useState } from 'react';
+import {
+  FileText,
+  Plus,
+  Trash2,
+  AlertTriangle,
+  CheckCircle2,
+  Printer,
+  Download,
+  Send,
+  MessageSquare,
+  Gift,
+} from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import { api } from '../api';
+import type { DollItem, NavSection, Order, OrderLineItem, WhatsAppSession } from '../types';
+
+interface BillingViewProps {
+  dolls: DollItem[];
+  whatsappSession: WhatsAppSession | null;
+  onOrderCreated: (order: Order) => Promise<void>;
+  onNavigate: (section: NavSection) => void;
+}
+
+export const BillingView: React.FC<BillingViewProps> = ({
+  dolls,
+  whatsappSession,
+  onOrderCreated,
+  onNavigate,
+}) => {
+  const today = new Date().toISOString().slice(0, 10);
+
+  const [customerName, setCustomerName] = useState('');
+  const [customerWhatsapp, setCustomerWhatsapp] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+
+  const [selectedDollId, setSelectedDollId] = useState<number>(dolls[0]?.id || 0);
+  const [qtyInput, setQtyInput] = useState('1');
+  const [cart, setCart] = useState<OrderLineItem[]>(() =>
+    dolls[0]
+      ? [
+          {
+            doll_id: dolls[0].id,
+            sku: dolls[0].sku,
+            name: dolls[0].name,
+            qty: 1,
+            unit_price: dolls[0].price,
+            line_total: dolls[0].price,
+          },
+        ]
+      : []
+  );
+  const [orderType, setOrderType] = useState('Walk-in Retail');
+  const [giftWrap, setGiftWrap] = useState(false);
+  const [giftMessage, setGiftMessage] = useState('');
+
+  const [discount, setDiscount] = useState('0');
+  const [amountPaid, setAmountPaid] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('UPI');
+  const [paymentDate] = useState(today);
+
+  const [invoiceNo, setInvoiceNo] = useState(
+    () => `DS-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+  );
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [successOrder, setSuccessOrder] = useState<Order | null>(null);
+
+  const isWhatsappConnected = whatsappSession?.status === 'connected';
+
+  const subtotal = useMemo(
+    () => cart.reduce((sum, item) => sum + item.line_total, 0),
+    [cart]
+  );
+
+  const totalAmount = useMemo(
+    () => Math.max(0, subtotal - Number(discount || 0)),
+    [subtotal, discount]
+  );
+
+  const effectivePaid = amountPaid === '' ? totalAmount : Number(amountPaid || 0);
+  const balance = Math.max(0, totalAmount - effectivePaid);
+
+  const handleAddDoll = () => {
+    const doll = dolls.find((d) => d.id === Number(selectedDollId));
+    const q = Math.max(1, Number(qtyInput || 1));
+    if (!doll) return;
+
+    setCart((prev) => {
+      const existing = prev.find((i) => i.doll_id === doll.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.doll_id === doll.id
+            ? { ...i, qty: i.qty + q, line_total: (i.qty + q) * i.unit_price }
+            : i
+        );
+      }
+      return [
+        ...prev,
+        {
+          doll_id: doll.id,
+          sku: doll.sku,
+          name: doll.name,
+          qty: q,
+          unit_price: doll.price,
+          line_total: q * doll.price,
+        },
+      ];
+    });
+  };
+
+  const handleRemoveItem = (dollId: number) => {
+    setCart((prev) => prev.filter((i) => i.doll_id !== dollId));
+  };
+
+  const handleDownloadPdf = (record?: Order) => {
+    const doc = new jsPDF();
+    const inv = record?.invoice_no || invoiceNo;
+    const cName = record?.customer_name || customerName || 'Customer';
+    const cPhone = record?.customer_whatsapp || customerWhatsapp || '';
+    const lineItems = record?.items || cart;
+
+    doc.setFontSize(18);
+    doc.text('DollShop Boutique', 20, 22);
+    doc.setFontSize(10);
+    doc.text('Official Sales Invoice & Gift Receipt', 20, 29);
+    doc.line(20, 34, 190, 34);
+
+    doc.setFontSize(11);
+    doc.text(`Invoice No: ${inv}`, 20, 44);
+    doc.text(`Date: ${record?.payment_date || paymentDate}`, 140, 44);
+    doc.text(`Customer: ${cName}`, 20, 54);
+    doc.text(`WhatsApp: ${cPhone}`, 20, 62);
+    doc.text(`Order Type: ${record?.order_type || orderType}`, 20, 70);
+
+    doc.line(20, 78, 190, 78);
+    let y = 88;
+    lineItems.forEach((item) => {
+      doc.text(`${item.name} (x${item.qty})`, 20, y);
+      doc.text(`INR ${item.line_total.toLocaleString('en-IN')}`, 150, y);
+      y += 8;
+    });
+
+    doc.line(20, y + 2, 190, y + 2);
+    y += 12;
+    const tot = record?.total_amount ?? totalAmount;
+    const paid = record?.amount_paid ?? effectivePaid;
+    const bal = record?.balance ?? balance;
+
+    doc.text(`Total: INR ${tot.toLocaleString('en-IN')}`, 20, y);
+    doc.text(`Paid (${record?.payment_method || paymentMethod}): INR ${paid.toLocaleString('en-IN')}`, 20, y + 8);
+    doc.text(`Balance Due: INR ${bal.toLocaleString('en-IN')}`, 20, y + 16);
+
+    doc.save(`${inv}-invoice.pdf`);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccessOrder(null);
+
+    if (cart.length === 0) {
+      setError('Add at least one doll item to the bill.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const created = await api.createOrder({
+        invoice_no: invoiceNo,
+        customer_name: customerName,
+        customer_whatsapp: customerWhatsapp,
+        email,
+        address,
+        items: cart,
+        order_type: orderType,
+        gift_wrap: giftWrap,
+        gift_message: giftMessage,
+        discount: Number(discount || 0),
+        amount_paid: effectivePaid,
+        payment_method: paymentMethod,
+        payment_date: paymentDate,
+        send_whatsapp: true,
+      });
+
+      setSuccessOrder(created);
+      await onOrderCreated(created);
+      setInvoiceNo(`DS-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create doll bill.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {!isWhatsappConnected && (
+        <div
+          role="alert"
+          className="glass-panel flex flex-col justify-between gap-3 rounded-[24px] border-[#FFC5B5] bg-[#FFC5B5]/20 p-4 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#FF501E]" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F0F11]">
+                WhatsApp Connection Required for Automated Invoice Dispatch
+              </p>
+              <p className="text-xs text-[#55555C]">
+                Link your boutique WhatsApp session before generating and dispatching customer bills.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('whatsapp')}
+            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#0F0F11] px-4 py-2 text-xs font-medium text-white hover:opacity-90"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Connect WhatsApp</span>
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="glass-panel rounded-[20px] bg-red-500/10 px-4 py-3 text-sm font-medium text-red-700"
+        >
+          {error}
+        </div>
+      )}
+
+      {successOrder && (
+        <div className="glass-panel flex flex-col justify-between gap-3 rounded-[24px] bg-[#2FB872]/15 p-4 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#1E8F57]" />
+            <div>
+              <p className="text-sm font-semibold text-[#0F0F11]">
+                Invoice Created & Dispatched ({successOrder.invoice_no})
+              </p>
+              <p className="text-xs text-[#55555C]">
+                {successOrder.customer_name}’s order was saved, stock updated, and WhatsApp receipt logged.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleDownloadPdf(successOrder)}
+            className="glass-inner inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-[#0F0F11] hover:bg-white"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Download PDF</span>
+          </button>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* Section A: Customer Information */}
+        <section className="glass-panel rounded-[26px] p-5">
+          <h2 className="border-b border-white/80 pb-3 text-lg font-medium text-[#0F0F11]">
+            Section A — Customer Information
+          </h2>
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                Customer Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="e.g., Priya Sharma"
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                Customer WhatsApp *
+              </label>
+              <input
+                type="tel"
+                required
+                value={customerWhatsapp}
+                onChange={(e) => setCustomerWhatsapp(e.target.value)}
+                placeholder="+91 98765 43210"
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Email</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="customer@example.com"
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                Delivery / City Address
+              </label>
+              <input
+                type="text"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Indiranagar, Bengaluru"
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Section B: Doll Selection & Cart */}
+        <section className="glass-panel rounded-[26px] p-5">
+          <h2 className="border-b border-white/80 pb-3 text-lg font-medium text-[#0F0F11]">
+            Section B — Doll Selection & Gift Options
+          </h2>
+
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                Select Doll from Catalog
+              </label>
+              <select
+                value={selectedDollId}
+                onChange={(e) => setSelectedDollId(Number(e.target.value))}
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              >
+                {dolls.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} — ₹{d.price.toLocaleString('en-IN')} ({d.stock_qty} in stock)
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-24">
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Qty</label>
+              <input
+                type="number"
+                min="1"
+                value={qtyInput}
+                onChange={(e) => setQtyInput(e.target.value)}
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleAddDoll}
+              className="glass-inner inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-[#0F0F11] hover:bg-white"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Doll</span>
+            </button>
+          </div>
+
+          <div className="glass-inner mt-4 overflow-x-auto rounded-[20px]">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-black/5 text-[#7D7D84]">
+                <tr>
+                  <th className="px-4 py-3">SKU</th>
+                  <th className="px-4 py-3">Doll Item</th>
+                  <th className="px-4 py-3">Unit Price</th>
+                  <th className="px-4 py-3">Qty</th>
+                  <th className="px-4 py-3">Line Total</th>
+                  <th className="px-4 py-3 text-right">Remove</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/5">
+                {cart.map((item) => (
+                  <tr key={item.doll_id}>
+                    <td className="px-4 py-3 font-mono text-[#7D7D84]">{item.sku}</td>
+                    <td className="px-4 py-3 font-medium text-[#0F0F11]">{item.name}</td>
+                    <td className="px-4 py-3">₹{item.unit_price.toLocaleString('en-IN')}</td>
+                    <td className="px-4 py-3">{item.qty}</td>
+                    <td className="px-4 py-3 font-semibold">
+                      ₹{item.line_total.toLocaleString('en-IN')}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveItem(item.doll_id)}
+                        className="rounded-full p-1.5 text-[#7D7D84] hover:bg-red-500/10 hover:text-red-600"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {cart.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-6 text-center text-[#7D7D84]">
+                      No dolls added to the bill yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Order Type</label>
+              <select
+                value={orderType}
+                onChange={(e) => setOrderType(e.target.value)}
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              >
+                <option value="Walk-in Retail">Walk-in Retail</option>
+                <option value="Custom Gift Order">Custom Gift Order</option>
+                <option value="Layaway / Pre-Order">Layaway / Pre-Order</option>
+                <option value="Online Delivery">Online Delivery</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col justify-end">
+              <label className="glass-inner inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium text-[#0F0F11]">
+                <input
+                  type="checkbox"
+                  checked={giftWrap}
+                  onChange={(e) => setGiftWrap(e.target.checked)}
+                  className="h-4 w-4 accent-[#F0643C]"
+                />
+                <Gift className="h-4 w-4 text-[#F0643C]" />
+                <span>Include Complimentary Gift Wrap</span>
+              </label>
+            </div>
+          </div>
+
+          {giftWrap && (
+            <div className="mt-3">
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                Gift Card Message
+              </label>
+              <input
+                type="text"
+                value={giftMessage}
+                onChange={(e) => setGiftMessage(e.target.value)}
+                placeholder="Write a custom gift note for the recipient..."
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+          )}
+        </section>
+
+        {/* Section C: Payment Summary */}
+        <section className="glass-panel rounded-[26px] p-5">
+          <h2 className="border-b border-white/80 pb-3 text-lg font-medium text-[#0F0F11]">
+            Section C — Billing & Payment
+          </h2>
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Subtotal</label>
+              <div className="glass-inner rounded-full px-4 py-2 text-sm font-medium">
+                ₹{subtotal.toLocaleString('en-IN')}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Discount (₹)</label>
+              <input
+                type="number"
+                min="0"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Total Payable</label>
+              <div className="glass-inner rounded-full px-4 py-2 text-sm font-semibold text-[#0F0F11]">
+                ₹{totalAmount.toLocaleString('en-IN')}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                Amount Paid (₹)
+              </label>
+              <input
+                type="number"
+                min="0"
+                placeholder={String(totalAmount)}
+                value={amountPaid}
+                onChange={(e) => setAmountPaid(e.target.value)}
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Balance Due</label>
+              <div className="glass-inner rounded-full px-4 py-2 text-sm font-semibold text-[#FF501E]">
+                ₹{balance.toLocaleString('en-IN')}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Method</label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+              >
+                <option value="UPI">UPI</option>
+                <option value="Card">Card</option>
+                <option value="Cash">Cash</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        {/* Section D: Invoice Generation */}
+        <section className="glass-panel rounded-[26px] p-5">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#F0643C] text-white">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-medium text-[#0F0F11]">
+                  Section D — Invoice Generation & WhatsApp Receipt
+                </h2>
+                <p className="text-xs text-[#7D7D84]">
+                  Invoice No: <span className="font-semibold text-[#0F0F11]">{invoiceNo}</span> · Date:{' '}
+                  {paymentDate}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="glass-inner inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#0F0F11] hover:bg-white"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Print</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadPdf()}
+                className="glass-inner inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#0F0F11] hover:bg-white"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download PDF</span>
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 rounded-full bg-[#F0643C] px-5 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+              >
+                <Send className="h-3.5 w-3.5" />
+                <span>{submitting ? 'Generating...' : 'Save Bill & Send WhatsApp Receipt'}</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </form>
+    </div>
+  );
+};

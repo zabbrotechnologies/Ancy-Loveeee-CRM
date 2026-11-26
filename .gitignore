@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.env.local
+.crm-local-state.json
+.whatsapp-auth/
+playwright-report
+test-results
+*.log
