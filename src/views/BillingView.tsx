@@ -446,7 +446,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       <Trash2 className="h-4 w-4" />
                     </button>
                   )}
-                  {idx === dollRows.length - 1 && (
+                  {idx === 0 && (
                     <button
                       type="button"
                       onClick={handleAddDoll}
