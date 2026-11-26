@@ -46,7 +46,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
   >(() => [
     {
       rowId: 1,
-      selectedDollId: dolls[0]?.id || 0,
+      selectedDollId: -1,
       othersName: '',
       othersPrice: '',
       qty: '1',
@@ -122,7 +122,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       ...prev,
       {
         rowId: Date.now() + Math.floor(Math.random() * 1000),
-        selectedDollId: dolls[0]?.id || 0,
+        selectedDollId: -1,
         othersName: '',
         othersPrice: '',
         qty: '1',
@@ -370,7 +370,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
-                        autoFocus
                         placeholder="Type custom doll name..."
                         value={row.othersName}
                         onChange={(e) => handleUpdateRow(row.rowId, { othersName: e.target.value })}
