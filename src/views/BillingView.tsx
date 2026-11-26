@@ -535,32 +535,34 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="glass-inner inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#0F0F11] hover:bg-white"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                <span>Print</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDownloadPdf()}
-                className="glass-inner inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium text-[#0F0F11] hover:bg-white"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download PDF</span>
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-full bg-[#F0643C] px-5 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                <Send className="h-3.5 w-3.5" />
-                <span>{submitting ? 'Generating...' : 'Save Bill & Send WhatsApp Receipt'}</span>
-              </button>
-            </div>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-2.5">
+                <div className="flex gap-2 sm:contents">
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="glass-inner inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium text-[#0F0F11] hover:bg-white sm:flex-none sm:py-2"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>Print</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadPdf()}
+                    className="glass-inner inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-medium text-[#0F0F11] hover:bg-white sm:flex-none sm:py-2"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download PDF</span>
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#F0643C] px-5 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 sm:w-auto sm:py-2.5 sm:text-xs"
+                >
+                  <Send className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                  <span>{submitting ? 'Generating...' : 'Save Bill & Send WhatsApp Receipt'}</span>
+                </button>
+              </div>
           </div>
         </section>
       </form>
