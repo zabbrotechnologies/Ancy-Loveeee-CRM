@@ -36,6 +36,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [address, setAddress] = useState('');
 
   const [selectedDollId, setSelectedDollId] = useState<number>(dolls[0]?.id || 0);
+  const [othersName, setOthersName] = useState('');
+  const [othersPrice, setOthersPrice] = useState('');
   const [qtyInput, setQtyInput] = useState('1');
   const [cart, setCart] = useState<OrderLineItem[]>(() =>
     dolls[0]
@@ -83,8 +85,32 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const balance = Math.max(0, totalAmount - effectivePaid);
 
   const handleAddDoll = () => {
-    const doll = dolls.find((d) => d.id === Number(selectedDollId));
     const q = Math.max(1, Number(qtyInput || 1));
+
+    // Others: custom free-text doll
+    if (Number(selectedDollId) === -1) {
+      const name = othersName.trim();
+      const price = parseFloat(othersPrice);
+      if (!name || isNaN(price) || price <= 0) return;
+      const customId = -(Date.now()); // unique negative id
+      setCart((prev) => [
+        ...prev,
+        {
+          doll_id: customId,
+          sku: 'CUSTOM',
+          name,
+          qty: q,
+          unit_price: price,
+          line_total: q * price,
+        },
+      ]);
+      setOthersName('');
+      setOthersPrice('');
+      setQtyInput('1');
+      return;
+    }
+
+    const doll = dolls.find((d) => d.id === Number(selectedDollId));
     if (!doll) return;
 
     setCart((prev) => {
@@ -359,6 +385,36 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <span>Add Doll</span>
             </button>
           </div>
+            {/* Others: custom doll inputs */}
+            {Number(selectedDollId) === -1 && (
+              <div className="mt-3 flex flex-col gap-3 rounded-[18px] border border-[#F0643C]/20 bg-[#F0643C]/5 p-4 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                    Custom Doll Name <span className="text-[#F0643C]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Handmade Cloth Doll"
+                    value={othersName}
+                    onChange={(e) => setOthersName(e.target.value)}
+                    className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                  />
+                </div>
+                <div className="w-36">
+                  <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                    Unit Price (₹) <span className="text-[#F0643C]">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="0"
+                    value={othersPrice}
+                    onChange={(e) => setOthersPrice(e.target.value)}
+                    className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                  />
+                </div>
+              </div>
+            )}
 
           <div className="glass-inner mt-4 overflow-x-auto rounded-[20px]">
             <table className="w-full text-left text-xs">
