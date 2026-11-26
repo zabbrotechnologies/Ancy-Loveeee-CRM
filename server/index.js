@@ -21,6 +21,7 @@ const ALLOWED_ORIGINS = new Set([
   'http://127.0.0.1:5173',
   'http://localhost:5000',
   'http://127.0.0.1:5000',
+  ...(process.env.RENDER_EXTERNAL_URL ? [process.env.RENDER_EXTERNAL_URL] : []),
   ...(process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()) : []),
 ]);
 
@@ -33,9 +34,10 @@ app.use((req, res, next) => {
 });
 
 app.use(
+  '/api',
   cors({
     origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.has(origin)) {
+      if (!origin || ALLOWED_ORIGINS.has(origin) || origin.endsWith('.onrender.com')) {
         return callback(null, true);
       }
       return callback(new Error('Origin not allowed by CORS'));
