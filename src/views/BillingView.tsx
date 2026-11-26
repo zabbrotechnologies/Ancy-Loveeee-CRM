@@ -35,24 +35,57 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
 
-  const [selectedDollId, setSelectedDollId] = useState<number>(dolls[0]?.id || 0);
-  const [othersName, setOthersName] = useState('');
-  const [othersPrice, setOthersPrice] = useState('');
-  const [qtyInput, setQtyInput] = useState('1');
-  const [cart, setCart] = useState<OrderLineItem[]>(() =>
-    dolls[0]
-      ? [
-          {
-            doll_id: dolls[0].id,
-            sku: dolls[0].sku,
-            name: dolls[0].name,
-            qty: 1,
-            unit_price: dolls[0].price,
-            line_total: dolls[0].price,
-          },
-        ]
-      : []
-  );
+  const [dollRows, setDollRows] = useState<
+    Array<{
+      rowId: number;
+      selectedDollId: number;
+      othersName: string;
+      othersPrice: string;
+      qty: string;
+    }>
+  >(() => [
+    {
+      rowId: 1,
+      selectedDollId: dolls[0]?.id || 0,
+      othersName: '',
+      othersPrice: '',
+      qty: '1',
+    },
+  ]);
+
+  const cart: OrderLineItem[] = useMemo(() => {
+    const items: OrderLineItem[] = [];
+    for (const row of dollRows) {
+      const q = Math.max(1, Number(row.qty || 1));
+      if (Number(row.selectedDollId) === -1) {
+        const name = row.othersName.trim();
+        const price = parseFloat(row.othersPrice);
+        if (name && !isNaN(price) && price > 0) {
+          items.push({
+            doll_id: -row.rowId,
+            sku: 'CUSTOM',
+            name,
+            qty: q,
+            unit_price: price,
+            line_total: q * price,
+          });
+        }
+      } else {
+        const doll = dolls.find((d) => d.id === Number(row.selectedDollId));
+        if (doll) {
+          items.push({
+            doll_id: doll.id,
+            sku: doll.sku,
+            name: doll.name,
+            qty: q,
+            unit_price: doll.price,
+            line_total: q * doll.price,
+          });
+        }
+      }
+    }
+    return items;
+  }, [dollRows, dolls]);
   const [orderType, setOrderType] = useState('Walk-in Retail');
   const [giftWrap, setGiftWrap] = useState(false);
   const [giftMessage, setGiftMessage] = useState('');
@@ -85,59 +118,34 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const balance = Math.max(0, totalAmount - effectivePaid);
 
   const handleAddDoll = () => {
-    const q = Math.max(1, Number(qtyInput || 1));
+    setDollRows((prev) => [
+      ...prev,
+      {
+        rowId: Date.now() + Math.floor(Math.random() * 1000),
+        selectedDollId: dolls[0]?.id || 0,
+        othersName: '',
+        othersPrice: '',
+        qty: '1',
+      },
+    ]);
+  };
 
-    // Others: custom free-text doll
-    if (Number(selectedDollId) === -1) {
-      const name = othersName.trim();
-      const price = parseFloat(othersPrice);
-      if (!name || isNaN(price) || price <= 0) return;
-      const customId = -(Date.now()); // unique negative id
-      setCart((prev) => [
-        ...prev,
-        {
-          doll_id: customId,
-          sku: 'CUSTOM',
-          name,
-          qty: q,
-          unit_price: price,
-          line_total: q * price,
-        },
-      ]);
-      setOthersName('');
-      setOthersPrice('');
-      setQtyInput('1');
-      return;
-    }
-
-    const doll = dolls.find((d) => d.id === Number(selectedDollId));
-    if (!doll) return;
-
-    setCart((prev) => {
-      const existing = prev.find((i) => i.doll_id === doll.id);
-      if (existing) {
-        return prev.map((i) =>
-          i.doll_id === doll.id
-            ? { ...i, qty: i.qty + q, line_total: (i.qty + q) * i.unit_price }
-            : i
-        );
-      }
-      return [
-        ...prev,
-        {
-          doll_id: doll.id,
-          sku: doll.sku,
-          name: doll.name,
-          qty: q,
-          unit_price: doll.price,
-          line_total: q * doll.price,
-        },
-      ];
-    });
+  const handleUpdateRow = (
+    rowId: number,
+    patch: Partial<{
+      selectedDollId: number;
+      othersName: string;
+      othersPrice: string;
+      qty: string;
+    }>
+  ) => {
+    setDollRows((prev) => prev.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
   };
 
   const handleRemoveItem = (dollId: number) => {
-    setCart((prev) => prev.filter((i) => i.doll_id !== dollId));
+    setDollRows((prev) =>
+      prev.filter((r) => (Number(r.selectedDollId) === -1 ? -r.rowId !== dollId : r.selectedDollId !== dollId))
+    );
   };
 
   const handleDownloadPdf = (record?: Order) => {
@@ -349,82 +357,108 @@ export const BillingView: React.FC<BillingViewProps> = ({
             Section B — Doll Selection & Gift Options
           </h2>
 
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
-                {Number(selectedDollId) === -1 ? 'Custom Doll Name *' : 'Select Doll from Catalog'}
-              </label>
-              {Number(selectedDollId) === -1 ? (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    autoFocus
-                    placeholder="Type custom doll name..."
-                    value={othersName}
-                    onChange={(e) => setOthersName(e.target.value)}
-                    className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedDollId(dolls[0]?.id || 0);
-                      setOthersName('');
-                      setOthersPrice('');
-                    }}
-                    className="glass-inner shrink-0 rounded-full px-3 py-2 text-xs font-medium text-[#55555C] hover:bg-white hover:text-[#0F0F11]"
-                    title="Back to catalog list"
-                  >
-                    Catalog
-                  </button>
+          <div className="mt-4 space-y-3">
+            {dollRows.map((row, idx) => (
+              <div key={row.rowId} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  {idx === 0 && (
+                    <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                      {Number(row.selectedDollId) === -1 ? 'Custom Doll Name *' : 'Select Doll from Catalog'}
+                    </label>
+                  )}
+                  {Number(row.selectedDollId) === -1 ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        autoFocus
+                        placeholder="Type custom doll name..."
+                        value={row.othersName}
+                        onChange={(e) => handleUpdateRow(row.rowId, { othersName: e.target.value })}
+                        className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleUpdateRow(row.rowId, {
+                            selectedDollId: dolls[0]?.id || 0,
+                            othersName: '',
+                            othersPrice: '',
+                          })
+                        }
+                        className="glass-inner shrink-0 rounded-full px-3 py-2 text-xs font-medium text-[#55555C] hover:bg-white hover:text-[#0F0F11]"
+                        title="Back to catalog list"
+                      >
+                        Catalog
+                      </button>
+                    </div>
+                  ) : (
+                    <select
+                      value={row.selectedDollId}
+                      onChange={(e) => handleUpdateRow(row.rowId, { selectedDollId: Number(e.target.value) })}
+                      className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                    >
+                      {dolls.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name} — ₹{d.price.toLocaleString('en-IN')} ({d.stock_qty} in stock)
+                        </option>
+                      ))}
+                      <option value={-1}>Others (type custom doll)</option>
+                    </select>
+                  )}
                 </div>
-              ) : (
-                <select
-                  value={selectedDollId}
-                  onChange={(e) => setSelectedDollId(Number(e.target.value))}
-                  className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
-                >
-                  {dolls.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name} — ₹{d.price.toLocaleString('en-IN')} ({d.stock_qty} in stock)
-                    </option>
-                  ))}
-                  <option value={-1}>Others (type custom doll)</option>
-                </select>
-              )}
-            </div>
-            {Number(selectedDollId) === -1 && (
-              <div className="w-full sm:w-32">
-                <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
-                  Price (₹) *
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  placeholder="0"
-                  value={othersPrice}
-                  onChange={(e) => setOthersPrice(e.target.value)}
-                  className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
-                />
+                {Number(row.selectedDollId) === -1 && (
+                  <div className="w-full sm:w-32">
+                    {idx === 0 && (
+                      <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                        Price (₹) *
+                      </label>
+                    )}
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="Price (₹)"
+                      value={row.othersPrice}
+                      onChange={(e) => handleUpdateRow(row.rowId, { othersPrice: e.target.value })}
+                      className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                    />
+                  </div>
+                )}
+                <div className="flex items-end gap-2">
+                  <div className="w-24">
+                    {idx === 0 && (
+                      <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Qty</label>
+                    )}
+                    <input
+                      type="number"
+                      min="1"
+                      value={row.qty}
+                      onChange={(e) => handleUpdateRow(row.rowId, { qty: e.target.value })}
+                      className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                    />
+                  </div>
+                  {dollRows.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setDollRows((prev) => prev.filter((r) => r.rowId !== row.rowId))}
+                      className="glass-inner rounded-full p-2.5 text-[#7D7D84] hover:bg-red-500/10 hover:text-red-600"
+                      title="Remove row"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                  {idx === dollRows.length - 1 && (
+                    <button
+                      type="button"
+                      onClick={handleAddDoll}
+                      className="glass-inner inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-[#0F0F11] hover:bg-white"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>Add Doll</span>
+                    </button>
+                  )}
+                </div>
               </div>
-            )}
-            <div className="w-24">
-              <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Qty</label>
-              <input
-                type="number"
-                min="1"
-                value={qtyInput}
-                onChange={(e) => setQtyInput(e.target.value)}
-                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={handleAddDoll}
-              className="glass-inner inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-[#0F0F11] hover:bg-white"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Doll</span>
-            </button>
+            ))}
           </div>
 
           <div className="glass-inner mt-4 overflow-x-auto rounded-[20px]">
