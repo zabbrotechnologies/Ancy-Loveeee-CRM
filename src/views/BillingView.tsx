@@ -352,21 +352,61 @@ export const BillingView: React.FC<BillingViewProps> = ({
           <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="flex-1">
               <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
-                Select Doll from Catalog
+                {Number(selectedDollId) === -1 ? 'Custom Doll Name *' : 'Select Doll from Catalog'}
               </label>
-              <select
-                value={selectedDollId}
-                onChange={(e) => setSelectedDollId(Number(e.target.value))}
-                className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
-              >
-                {dolls.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} — ₹{d.price.toLocaleString('en-IN')} ({d.stock_qty} in stock)
-                  </option>
-                ))}
-                <option value={-1}>Others (type custom doll)</option>
-              </select>
+              {Number(selectedDollId) === -1 ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    autoFocus
+                    placeholder="Type custom doll name..."
+                    value={othersName}
+                    onChange={(e) => setOthersName(e.target.value)}
+                    className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedDollId(dolls[0]?.id || 0);
+                      setOthersName('');
+                      setOthersPrice('');
+                    }}
+                    className="glass-inner shrink-0 rounded-full px-3 py-2 text-xs font-medium text-[#55555C] hover:bg-white hover:text-[#0F0F11]"
+                    title="Back to catalog list"
+                  >
+                    Catalog
+                  </button>
+                </div>
+              ) : (
+                <select
+                  value={selectedDollId}
+                  onChange={(e) => setSelectedDollId(Number(e.target.value))}
+                  className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                >
+                  {dolls.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} — ₹{d.price.toLocaleString('en-IN')} ({d.stock_qty} in stock)
+                    </option>
+                  ))}
+                  <option value={-1}>Others (type custom doll)</option>
+                </select>
+              )}
             </div>
+            {Number(selectedDollId) === -1 && (
+              <div className="w-full sm:w-32">
+                <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
+                  Price (₹) *
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  placeholder="0"
+                  value={othersPrice}
+                  onChange={(e) => setOthersPrice(e.target.value)}
+                  className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
+                />
+              </div>
+            )}
             <div className="w-24">
               <label className="mb-1.5 block text-xs font-medium text-[#55555C]">Qty</label>
               <input
@@ -386,36 +426,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <span>Add Doll</span>
             </button>
           </div>
-            {/* Others: custom doll inputs */}
-            {Number(selectedDollId) === -1 && (
-              <div className="mt-3 flex flex-col gap-3 rounded-[18px] border border-[#F0643C]/20 bg-[#F0643C]/5 p-4 sm:flex-row sm:items-end">
-                <div className="flex-1">
-                  <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
-                    Custom Doll Name <span className="text-[#F0643C]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Handmade Cloth Doll"
-                    value={othersName}
-                    onChange={(e) => setOthersName(e.target.value)}
-                    className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
-                  />
-                </div>
-                <div className="w-36">
-                  <label className="mb-1.5 block text-xs font-medium text-[#55555C]">
-                    Unit Price (₹) <span className="text-[#F0643C]">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    placeholder="0"
-                    value={othersPrice}
-                    onChange={(e) => setOthersPrice(e.target.value)}
-                    className="glass-input w-full rounded-full px-4 py-2 text-sm outline-none"
-                  />
-                </div>
-              </div>
-            )}
 
           <div className="glass-inner mt-4 overflow-x-auto rounded-[20px]">
             <table className="w-full text-left text-xs">
