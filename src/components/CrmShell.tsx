@@ -133,7 +133,7 @@ export const CrmShell: React.FC<CrmShellProps> = ({
         <div className="flex h-16 items-center justify-between px-4">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <img
-              src="/favicon.png"
+              src="/logo.jpg"
               alt="Ancy Loveeee CRM"
               className="h-9 w-9 shrink-0 rounded-2xl border border-white object-cover"
             />

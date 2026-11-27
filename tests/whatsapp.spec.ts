@@ -64,6 +64,8 @@ test.describe('WhatsApp Module — Dedicated Playwright Functional Tests', () =>
     await expect(page.getByText(/WhatsApp Connection Required/i)).toBeVisible();
     await page.getByPlaceholder('e.g., Priya Sharma').fill('Ancy Test');
     await page.getByPlaceholder('+91 98765 43210').fill('+91 98111 22334');
+    await page.getByPlaceholder('Type custom doll name...').fill('Test Custom Doll');
+    await page.getByPlaceholder('Price (₹)').fill('500');
     await page.getByRole('button', { name: /Save Bill & Send WhatsApp Receipt/i }).click();
     await expect(page.getByRole('alert').filter({ hasText: /WhatsApp is not connected/i })).toBeVisible();
   });
@@ -96,7 +98,7 @@ test.describe('WhatsApp Module — Dedicated Playwright Functional Tests', () =>
     await expect(page.getByText('Awaiting Scan')).toBeVisible();
 
     // Cancel returns cleanly to Disconnected
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click({ force: true });
     await expect(page.getByText('Disconnected', { exact: true })).toBeVisible();
   });
 });

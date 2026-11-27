@@ -142,4 +142,41 @@ test.describe('DollShop Boutique Billing CRM — Deep Security & Real WhatsApp G
       expect(overflow, `Horizontal overflow detected at ${vp.name} (${vp.width}px)`).toBe(false);
     }
   });
+
+  test('4. POS Billing button interactions: Add Product, Catalog toggle, Remove row, Download PDF', async ({ page }) => {
+    await page.goto('/');
+    await page.getByLabel('Admin ID').fill(ADMIN_ID);
+    await page.getByLabel('Password').fill(ADMIN_PASSWORD);
+    await page.getByRole('button', { name: /Sign In to CRM/i }).click();
+    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'POS & Billing' }).click();
+    await expect(page.getByText('Section B — Doll Selection & Gift Options')).toBeVisible();
+
+    // 1. Default row is custom typing mode
+    await page.getByPlaceholder('Type custom doll name...').fill('Handmade Teddy');
+    await page.getByPlaceholder('Price (₹)').fill('750');
+    await expect(page.getByRole('table').getByText('Handmade Teddy')).toBeVisible();
+    await expect(page.getByRole('table').getByText('₹750').first()).toBeVisible();
+
+    // 2. Click "+ Add Product" -> adds a second row, "+ Add Product" stays on first row
+    await page.getByRole('button', { name: 'Add Product' }).click();
+    await expect(page.getByPlaceholder('Type custom doll name...')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Add Product' })).toHaveCount(1);
+
+    // 3. Click "Catalog" on second row -> switches to catalog dropdown
+    await page.locator('form').getByRole('button', { name: 'Catalog' }).nth(1).click();
+    await expect(page.locator('select').filter({ hasText: /Victorian Porcelain Princess/i })).toBeVisible();
+
+    // 4. Remove second row
+    await page.getByTitle('Remove row').nth(1).click();
+    await expect(page.getByPlaceholder('Type custom doll name...')).toHaveCount(1);
+
+    // 5. Download PDF button triggers file download
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: /Download PDF/i }).click(),
+    ]);
+    expect(download.suggestedFilename()).toMatch(/DS-\d{4}-\d+-invoice\.pdf/);
+  });
 });

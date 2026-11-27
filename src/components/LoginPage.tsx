@@ -45,7 +45,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onSuccess }) => {
         <div className="glass-inner rounded-[22px] p-6 sm:p-7">
           <div className="flex items-center gap-3.5 pb-6">
             <img
-              src="/favicon.png"
+              src="/logo.jpg"
               alt="Ancy Loveeee CRM"
               className="h-11 w-11 rounded-2xl border border-white object-cover"
             />
