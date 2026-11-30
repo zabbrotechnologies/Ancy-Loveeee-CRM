@@ -150,41 +150,173 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
   const handleDownloadPdf = (record?: Order) => {
     const doc = new jsPDF();
+    const green: [number, number, number] = [11, 59, 36];
+    const gold: [number, number, number] = [201, 154, 59];
+    const dark: [number, number, number] = [20, 24, 22];
+    const muted: [number, number, number] = [90, 96, 92];
+
     const inv = record?.invoice_no || invoiceNo;
     const cName = record?.customer_name || customerName || 'Customer';
     const cPhone = record?.customer_whatsapp || customerWhatsapp || '';
+    const cAddress = record?.address || address || '—';
+    const pDate = (record?.payment_date || paymentDate).slice(0, 10);
     const lineItems = record?.items || cart;
-
-    doc.setFontSize(18);
-    doc.text('Ancy Loveeee', 20, 22);
-    doc.setFontSize(10);
-    doc.text('Handcrafted Dolls, Collectibles & Gift Boutique — Official Invoice', 20, 29);
-    doc.line(20, 34, 190, 34);
-
-    doc.setFontSize(11);
-    doc.text(`Invoice No: ${inv}`, 20, 44);
-    doc.text(`Date: ${record?.payment_date || paymentDate}`, 140, 44);
-    doc.text(`Customer: ${cName}`, 20, 54);
-    doc.text(`WhatsApp: ${cPhone}`, 20, 62);
-    doc.text(`Order Type: ${record?.order_type || orderType}`, 20, 70);
-
-    doc.line(20, 78, 190, 78);
-    let y = 88;
-    lineItems.forEach((item) => {
-      doc.text(`${item.name} (x${item.qty})`, 20, y);
-      doc.text(`INR ${item.line_total.toLocaleString('en-IN')}`, 150, y);
-      y += 8;
-    });
-
-    doc.line(20, y + 2, 190, y + 2);
-    y += 12;
+    const sub = record?.subtotal ?? subtotal;
+    const disc = record?.discount ?? Number(discount || 0);
     const tot = record?.total_amount ?? totalAmount;
     const paid = record?.amount_paid ?? effectivePaid;
     const bal = record?.balance ?? balance;
+    const pMethod = record?.payment_method || paymentMethod;
 
-    doc.text(`Total: INR ${tot.toLocaleString('en-IN')}`, 20, y);
-    doc.text(`Paid (${record?.payment_method || paymentMethod}): INR ${paid.toLocaleString('en-IN')}`, 20, y + 8);
-    doc.text(`Balance Due: INR ${bal.toLocaleString('en-IN')}`, 20, y + 16);
+    doc.setFillColor(...green);
+    doc.rect(0, 0, 210, 4, 'F');
+    doc.setFillColor(...gold);
+    doc.rect(0, 4, 210, 1.5, 'F');
+
+    doc.setTextColor(...green);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(24);
+    doc.text('ancy loveeeee', 18, 20);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(...gold);
+    doc.text('— PLATE DECORATION —', 18, 26);
+
+    doc.setFontSize(9);
+    doc.setTextColor(...muted);
+    doc.text('Decorate with Love  |  Celebrate with Grace', 18, 32);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(...green);
+    doc.text('63856 45625', 192, 19, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(...dark);
+    doc.text('Madurai, Tamil Nadu', 192, 26, { align: 'right' });
+
+    doc.setDrawColor(...gold);
+    doc.setLineWidth(0.7);
+    doc.line(16, 37, 194, 37);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(14);
+    doc.setTextColor(...green);
+    doc.text('INVOICE', 105, 46, { align: 'center' });
+
+    const metaY = 51;
+    doc.setDrawColor(210, 214, 212);
+    doc.setLineWidth(0.3);
+    doc.rect(16, metaY, 178, 24);
+    doc.line(16, metaY + 8, 194, metaY + 8);
+    doc.line(16, metaY + 16, 194, metaY + 16);
+    doc.line(110, metaY, 110, metaY + 16);
+
+    doc.setFontSize(9.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...green);
+    doc.text('Invoice No. :', 19, metaY + 5.5);
+    doc.text('Date :', 113, metaY + 5.5);
+    doc.text('Bill To :', 19, metaY + 13.5);
+    doc.text('Phone :', 113, metaY + 13.5);
+    doc.text('Address :', 19, metaY + 21.5);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...dark);
+    doc.text(inv, 43, metaY + 5.5);
+    doc.text(pDate, 126, metaY + 5.5);
+    doc.text(cName.slice(0, 32), 36, metaY + 13.5);
+    doc.text(cPhone, 128, metaY + 13.5);
+    doc.text(cAddress.slice(0, 78), 38, metaY + 21.5);
+
+    let y = 82;
+    doc.setFillColor(...green);
+    doc.rect(16, y, 178, 9, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('S.NO', 20, y + 6);
+    doc.text('ITEM / DESCRIPTION', 34, y + 6);
+    doc.text('QTY', 132, y + 6, { align: 'right' });
+    doc.text('PRICE (Rs.)', 162, y + 6, { align: 'right' });
+    doc.text('AMOUNT (Rs.)', 191, y + 6, { align: 'right' });
+
+    y += 9;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(...dark);
+
+    lineItems.forEach((item, idx) => {
+      doc.setDrawColor(225, 228, 226);
+      doc.rect(16, y, 178, 8.5);
+      doc.text(String(idx + 1), 20, y + 5.8);
+      doc.text(String(item.name || 'Doll Item').slice(0, 46), 34, y + 5.8);
+      doc.text(String(item.qty || 1), 132, y + 5.8, { align: 'right' });
+      doc.text(Number(item.unit_price || 0).toLocaleString('en-IN'), 162, y + 5.8, { align: 'right' });
+      doc.text(Number(item.line_total || 0).toLocaleString('en-IN'), 191, y + 5.8, { align: 'right' });
+      y += 8.5;
+    });
+
+    y += 6;
+    const boxTop = y;
+    doc.setDrawColor(210, 214, 212);
+    doc.rect(16, boxTop, 108, 36);
+    doc.rect(124, boxTop, 70, 36);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...green);
+    doc.text('TERMS & CONDITIONS:', 20, boxTop + 6);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...muted);
+    doc.setFontSize(8);
+    doc.text('• Goods once sold will not be taken back.', 20, boxTop + 13);
+    doc.text('• Thank you for shopping with us!', 20, boxTop + 19);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(...green);
+    doc.text('Thank You!', 20, boxTop + 30);
+
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...muted);
+    doc.text('Sub Total :', 128, boxTop + 7);
+    doc.setTextColor(...dark);
+    doc.text(`Rs. ${sub.toLocaleString('en-IN')}`, 191, boxTop + 7, { align: 'right' });
+
+    doc.setTextColor(...muted);
+    doc.text('Discount :', 128, boxTop + 14);
+    doc.setTextColor(...dark);
+    doc.text(`Rs. ${disc.toLocaleString('en-IN')}`, 191, boxTop + 14, { align: 'right' });
+
+    doc.setDrawColor(...gold);
+    doc.line(124, boxTop + 17.5, 194, boxTop + 17.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(...green);
+    doc.text('Grand Total :', 128, boxTop + 23.5);
+    doc.text(`Rs. ${tot.toLocaleString('en-IN')}`, 191, boxTop + 23.5, { align: 'right' });
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(...muted);
+    doc.text(`Paid (${pMethod}):`, 128, boxTop + 29.5);
+    doc.setTextColor(...dark);
+    doc.text(`Rs. ${paid.toLocaleString('en-IN')}`, 191, boxTop + 29.5, { align: 'right' });
+
+    if (bal > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(220, 60, 40);
+      doc.text('Balance Due :', 128, boxTop + 34.5);
+      doc.text(`Rs. ${bal.toLocaleString('en-IN')}`, 191, boxTop + 34.5, { align: 'right' });
+    }
+
+    doc.setFillColor(...gold);
+    doc.rect(0, 289, 210, 1.5, 'F');
+    doc.setFillColor(...green);
+    doc.rect(0, 290.5, 210, 6.5, 'F');
 
     doc.save(`${inv}-invoice.pdf`);
   };
