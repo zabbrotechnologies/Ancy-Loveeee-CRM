@@ -38,7 +38,7 @@ app.use(
   '/api',
   cors({
     origin(origin, callback) {
-      if (!origin || ALLOWED_ORIGINS.has(origin) || origin.endsWith('.onrender.com')) {
+      if (!origin || ALLOWED_ORIGINS.has(origin) || origin.endsWith('.onrender.com') || origin.endsWith('.vercel.app')) {
         return callback(null, true);
       }
       return callback(new Error('Origin not allowed by CORS'));

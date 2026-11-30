@@ -2,8 +2,9 @@ services:
   - type: web
     name: ancy-loveeee-crm-api
     runtime: node
-    buildCommand: npm install && npm run build
-    startCommand: node server/index.js
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node index.js
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
