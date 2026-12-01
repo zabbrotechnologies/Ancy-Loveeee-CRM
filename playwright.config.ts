@@ -6,12 +6,12 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   use: {
-    baseURL: 'http://localhost:5000',
+    baseURL: 'http://localhost:5173',
     headless: true,
   },
   webServer: {
-    command: 'node server/index.js',
-    port: 5000,
+    command: 'npm --prefix frontend run dev',
+    port: 5173,
     reuseExistingServer: !process.env.CI,
     timeout: 20_000,
   },
