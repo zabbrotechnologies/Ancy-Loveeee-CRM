@@ -36,14 +36,17 @@ async function initSocket() {
 
     const baileys = await import('@whiskeysockets/baileys');
     const makeWASocket = baileys.default?.default || baileys.default || baileys.makeWASocket;
-    const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
+    const { useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion, fetchLatestBaileysVersion } = baileys;
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
     if (!cachedVersion) {
       try {
+        const fetchVer = fetchLatestWaWebVersion
+          ? () => fetchLatestWaWebVersion({})
+          : () => fetchLatestBaileysVersion();
         const v = await Promise.race([
-          fetchLatestBaileysVersion(),
+          fetchVer(),
           new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 6000)),
         ]);
         if (v?.version) {
