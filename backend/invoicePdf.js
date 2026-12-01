@@ -1,7 +1,19 @@
+const fs = require('fs');
+const path = require('path');
 const { jsPDF } = require('jspdf');
 
+const HEADER_IMG_PATH = path.join(__dirname, 'assets', 'invoice-header.png');
+const FOOTER_IMG_PATH = path.join(__dirname, 'assets', 'invoice-footer.png');
+
+const headerBase64 = fs.existsSync(HEADER_IMG_PATH)
+  ? `data:image/png;base64,${fs.readFileSync(HEADER_IMG_PATH).toString('base64')}`
+  : null;
+const footerBase64 = fs.existsSync(FOOTER_IMG_PATH)
+  ? `data:image/png;base64,${fs.readFileSync(FOOTER_IMG_PATH).toString('base64')}`
+  : null;
+
 /**
- * Generates a professional "ancy loveeeee — PLATE DECORATION" PDF invoice buffer in memory.
+ * Generates the exact "ancy loveeeee — PLATE DECORATION" PDF invoice buffer in memory.
  * Never persisted to the database — only structured order data is stored.
  */
 function generateInvoicePdfBuffer(order) {
@@ -11,50 +23,26 @@ function generateInvoicePdfBuffer(order) {
   const dark = [20, 24, 22];
   const muted = [90, 96, 92];
 
-  // Top gold & green accent bar
-  doc.setFillColor(...green);
-  doc.rect(0, 0, 210, 4, 'F');
-  doc.setFillColor(...gold);
-  doc.rect(0, 4, 210, 1.5, 'F');
-
-  // Header Brand Block
-  doc.setTextColor(...green);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(24);
-  doc.text('ancy loveeeee', 18, 20);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.setTextColor(...gold);
-  doc.text('— PLATE DECORATION —', 18, 26);
-
-  doc.setFontSize(9);
-  doc.setTextColor(...muted);
-  doc.text('Decorate with Love  |  Celebrate with Grace', 18, 32);
-
-  // Right Contact Info
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(...green);
-  doc.text('63856 45625', 192, 19, { align: 'right' });
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.setTextColor(...dark);
-  doc.text('Madurai, Tamil Nadu', 192, 26, { align: 'right' });
-
-  // Gold divider
-  doc.setDrawColor(...gold);
-  doc.setLineWidth(0.7);
-  doc.line(16, 37, 194, 37);
+  // Top Banner Image (from ancy_loveeeeee_invoice_final.docx)
+  if (headerBase64) {
+    doc.addImage(headerBase64, 'PNG', 0, 0, 210, 50);
+  } else {
+    doc.setFillColor(...green);
+    doc.rect(0, 0, 210, 4, 'F');
+    doc.setTextColor(...green);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(22);
+    doc.text('ancy loveeeee — PLATE DECORATION', 105, 22, { align: 'center' });
+  }
 
   // INVOICE Title
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
   doc.setTextColor(...green);
-  doc.text('INVOICE', 105, 46, { align: 'center' });
+  doc.text('INVOICE', 105, 58, { align: 'center' });
 
   // Metadata Box
-  const metaY = 51;
+  const metaY = 62;
   doc.setDrawColor(210, 214, 212);
   doc.setLineWidth(0.3);
   doc.rect(16, metaY, 178, 24);
@@ -84,7 +72,7 @@ function generateInvoicePdfBuffer(order) {
   doc.text(String(order.address || '—').slice(0, 78), 38, metaY + 21.5);
 
   // Table Header
-  let y = 82;
+  let y = 92;
   doc.setFillColor(...green);
   doc.rect(16, y, 178, 9, 'F');
   doc.setFont('helvetica', 'bold');
@@ -102,28 +90,21 @@ function generateInvoicePdfBuffer(order) {
   doc.setTextColor(...dark);
 
   const items = Array.isArray(order.items) ? order.items : [];
-  items.forEach((item, idx) => {
+  const totalRows = Math.max(10, items.length);
+  for (let idx = 0; idx < totalRows; idx++) {
+    const item = items[idx];
     doc.setDrawColor(225, 228, 226);
-    doc.rect(16, y, 178, 8.5);
-    doc.text(String(idx + 1), 20, y + 5.8);
-    doc.text(String(item.name || 'Doll Item').slice(0, 46), 34, y + 5.8);
-    doc.text(String(item.qty || 1), 132, y + 5.8, { align: 'right' });
-    doc.text(Number(item.unit_price || 0).toLocaleString('en-IN'), 162, y + 5.8, { align: 'right' });
-    doc.text(Number(item.line_total || 0).toLocaleString('en-IN'), 191, y + 5.8, { align: 'right' });
-    y += 8.5;
-  });
-
-  if (order.gift_wrap) {
-    doc.setDrawColor(225, 228, 226);
-    doc.rect(16, y, 178, 8.5);
-    doc.setFontSize(8.5);
-    doc.setTextColor(...gold);
-    doc.text(
-      `Complimentary Gift Wrap${order.gift_message ? ` — "${order.gift_message}"` : ''}`,
-      34,
-      y + 5.8
-    );
-    y += 8.5;
+    doc.rect(16, y, 178, 8);
+    doc.setTextColor(...muted);
+    doc.text(String(idx + 1), 20, y + 5.5);
+    if (item) {
+      doc.setTextColor(...dark);
+      doc.text(String(item.name || 'Doll Item').slice(0, 46), 34, y + 5.5);
+      doc.text(String(item.qty || 1), 132, y + 5.5, { align: 'right' });
+      doc.text(Number(item.unit_price || 0).toLocaleString('en-IN'), 162, y + 5.5, { align: 'right' });
+      doc.text(Number(item.line_total || 0).toLocaleString('en-IN'), 191, y + 5.5, { align: 'right' });
+    }
+    y += 8;
   }
 
   // Terms & Totals Section
@@ -184,11 +165,15 @@ function generateInvoicePdfBuffer(order) {
     doc.text(`Rs. ${Number(order.balance || 0).toLocaleString('en-IN')}`, 191, boxTop + 34.5, { align: 'right' });
   }
 
-  // Bottom green & gold footer bar
-  doc.setFillColor(...gold);
-  doc.rect(0, 289, 210, 1.5, 'F');
-  doc.setFillColor(...green);
-  doc.rect(0, 290.5, 210, 6.5, 'F');
+  // Bottom Footer Banner Image (from ancy_loveeeeee_invoice_final.docx)
+  if (footerBase64) {
+    doc.addImage(footerBase64, 'PNG', 0, 272, 210, 25);
+  } else {
+    doc.setFillColor(...gold);
+    doc.rect(0, 289, 210, 1.5, 'F');
+    doc.setFillColor(...green);
+    doc.rect(0, 290.5, 210, 6.5, 'F');
+  }
 
   return Buffer.from(doc.output('arraybuffer'));
 }

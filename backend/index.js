@@ -380,7 +380,7 @@ app.post('/api/orders', async (req, res) => {
     const created = await db.createOrderAtomic(orderPayload, items, null);
 
     if (sendWhatsappConnected) {
-      const receiptText = `Ancy Loveeee: Invoice ${created.invoice_no} for ${created.customer_name} (${created.doll_summary}). Paid: ₹${created.amount_paid.toLocaleString('en-IN')}, Balance: ₹${created.balance.toLocaleString('en-IN')}.`;
+      const receiptText = `Thank you, ${created.customer_name}, for choosing Ancy Loveeee Plate Decoration! Please find your invoice attached.`;
       try {
         const pdfBuffer = generateInvoicePdfBuffer(created);
         await whatsapp.sendDocument(
