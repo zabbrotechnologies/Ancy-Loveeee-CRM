@@ -44,11 +44,13 @@ async function initSocket() {
       try {
         const v = await Promise.race([
           fetchLatestBaileysVersion(),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 2000)),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 6000)),
         ]);
-        cachedVersion = v.version;
+        if (v?.version) {
+          cachedVersion = v.version;
+        }
       } catch {
-        cachedVersion = undefined;
+        // Leave cachedVersion null so next attempt retries fetching latest WA Web version
       }
     }
 
