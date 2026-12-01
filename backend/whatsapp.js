@@ -70,7 +70,7 @@ async function initSocket() {
       auth: state,
       printQRInTerminal: false,
       logger,
-      browser: ['Ancy Loveeee CRM', 'Chrome', '1.0.0'],
+      browser: baileys.Browsers?.ubuntu?.('Chrome') || ['Ubuntu', 'Chrome', '20.0.04'],
       // Skip heavy chat history sync so phone finishes linking in 1-2s
       syncFullHistory: false,
       shouldSyncHistoryMessage: () => false,
