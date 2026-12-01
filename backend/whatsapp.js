@@ -54,7 +54,11 @@ async function initSocket() {
           cachedVersion = v.version;
         }
       } catch {
-        // Leave cachedVersion null so next attempt retries fetching latest WA Web version
+        // Fallback to known-working live WA Web version if Render datacenter IP is blocked from fetching sw.js
+        cachedVersion = [2, 3000, 1056658690];
+      }
+      if (!cachedVersion) {
+        cachedVersion = [2, 3000, 1056658690];
       }
     }
 
