@@ -5,6 +5,7 @@ const db = require('./db');
 const AUTH_DIR = path.join(__dirname, '..', '.whatsapp-auth');
 
 let sock = null;
+let activeSocketId = 0;
 let pairingInProgress = false;
 let lastError = null;
 let cachedVersion = null;
@@ -68,6 +69,7 @@ async function initSocket() {
       child: () => logger,
     };
 
+    const socketId = ++activeSocketId;
     sock = makeWASocket({
       version: cachedVersion,
       auth: state,
@@ -88,6 +90,7 @@ async function initSocket() {
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async (update) => {
+      if (socketId !== activeSocketId) return;
       const { connection, lastDisconnect, qr } = update;
 
       if (qr) {
