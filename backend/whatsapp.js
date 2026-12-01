@@ -50,7 +50,7 @@ async function initSocket() {
           fetchVer(),
           new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 6000)),
         ]);
-        if (v?.version) {
+        if (v?.isLatest && Array.isArray(v?.version)) {
           cachedVersion = v.version;
         }
       } catch {
@@ -137,7 +137,9 @@ async function initSocket() {
             qr_data: null,
           });
         } else {
-          lastError = restartRequired ? null : errMsg;
+          lastError = restartRequired
+            ? null
+            : `${errMsg} (code: ${statusCode || 'none'}, v: ${Array.isArray(cachedVersion) ? cachedVersion.join('.') : 'default'})`;
           const credsExist = fs.existsSync(path.join(AUTH_DIR, 'creds.json'));
           if (credsExist) {
             // Reconnect immediately on 515 restartRequired after QR scan
