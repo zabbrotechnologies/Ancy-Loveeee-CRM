@@ -28,6 +28,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
   const [search, setSearch] = useState(globalSearch);
   const [typeFilter, setTypeFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState<'All' | OrderStatus>('All');
+  const [markingPaidId, setMarkingPaidId] = useState<number | null>(null);
 
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [profileTab, setProfileTab] = useState<'overview' | 'items' | 'billing' | 'activity'>('overview');
@@ -79,6 +80,16 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
       setEditingOrder(null);
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const handleMarkPaid = async (order: Order) => {
+    setMarkingPaidId(order.id);
+    try {
+      await api.updateOrder(order.id, { amount_paid: order.total_amount });
+      await onRefresh();
+    } finally {
+      setMarkingPaidId(null);
     }
   };
 
@@ -147,6 +158,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                 <th className="pb-3 pr-4">Order Type</th>
                 <th className="pb-3 pr-4">Payment</th>
                 <th className="pb-3 pr-4">Status</th>
+                <th className="pb-3 pr-4">Payment</th>
                 <th className="pb-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -186,6 +198,20 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                     <td className="py-3 pr-4">
                       <StatusBadge status={o.status} />
                     </td>
+                    <td className="py-3 pr-4">
+                      {o.balance > 0 ? (
+                        <button
+                          type="button"
+                          disabled={markingPaidId === o.id}
+                          onClick={() => handleMarkPaid(o)}
+                          className="pill-press inline-flex items-center gap-1 rounded-full bg-[#2FB872]/15 px-3 py-1 text-[11px] font-semibold text-[#1E8F57] transition-colors hover:bg-[#2FB872] hover:text-white disabled:opacity-50"
+                        >
+                          {markingPaidId === o.id ? 'Saving...' : 'Paid'}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-[#7D7D84]">-</span>
+                      )}
+                    </td>
                     <td className="py-3 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
@@ -222,7 +248,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-xs text-[#7D7D84]">
+                  <td colSpan={7} className="py-8 text-center text-xs text-[#7D7D84]">
                     No customer orders match the current filters.
                   </td>
                 </tr>
