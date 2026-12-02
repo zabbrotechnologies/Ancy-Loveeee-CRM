@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   LayoutDashboard,
   Receipt,
@@ -61,6 +61,16 @@ const SECTION_TITLES: Record<NavSection, string> = {
   whatsapp: 'WhatsApp Settings',
 };
 
+const SWIPE_ORDER: NavSection[] = [
+  'dashboard',
+  'billing',
+  'customers',
+  'catalog',
+  'payments',
+  'reports',
+  'whatsapp',
+];
+
 export const CrmShell: React.FC<CrmShellProps> = ({
   activeSection,
   onNavigate,
@@ -75,6 +85,36 @@ export const CrmShell: React.FC<CrmShellProps> = ({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const handleSwipeStart = (e: React.PointerEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('input, textarea, select, button, a, .overflow-x-auto') ||
+      (e.pointerType === 'mouse' && e.button !== 0)
+    ) {
+      swipeStartRef.current = null;
+      return;
+    }
+    swipeStartRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleSwipeEnd = (e: React.PointerEvent<HTMLElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start) return;
+    const dx = e.clientX - start.x;
+    const dy = e.clientY - start.y;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+    const idx = SWIPE_ORDER.indexOf(activeSection);
+    if (idx === -1) return;
+    if (dx < 0 && idx < SWIPE_ORDER.length - 1) {
+      onNavigate(SWIPE_ORDER[idx + 1]);
+    } else if (dx > 0 && idx > 0) {
+      onNavigate(SWIPE_ORDER[idx - 1]);
+    }
+  };
 
   const handleNavClick = (id: NavSection) => {
     onNavigate(id);
@@ -355,7 +395,16 @@ export const CrmShell: React.FC<CrmShellProps> = ({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1600px] flex-1">{children}</main>
+        <main
+          onPointerDown={handleSwipeStart}
+          onPointerUp={handleSwipeEnd}
+          onPointerCancel={() => {
+            swipeStartRef.current = null;
+          }}
+          className="mx-auto w-full max-w-[1600px] flex-1 touch-pan-y"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );
