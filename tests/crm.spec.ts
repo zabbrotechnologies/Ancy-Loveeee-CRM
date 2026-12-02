@@ -179,4 +179,37 @@ test.describe('DollShop Boutique Billing CRM — Deep Security & Real WhatsApp G
     ]);
     expect(download.suggestedFilename()).toMatch(/DS-\d{4}-\d+-invoice\.pdf/);
   });
+
+  test('5. Custom doll items (negative/large doll_id) save without integer out-of-range errors', async ({ request }) => {
+    const loginRes = await request.post('/api/admin/login', {
+      data: { adminId: ADMIN_ID, password: ADMIN_PASSWORD },
+    });
+    const { token } = await loginRes.json();
+
+    const createRes = await request.post('/api/orders', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        invoice_no: `DS-2026-CUST-${Date.now().toString().slice(-4)}`,
+        customer_name: 'Custom Item Tester',
+        customer_whatsapp: '+91 98765 00001',
+        items: [
+          { doll_id: -1, sku: 'CUSTOM', name: 'Custom Plate A', qty: 1, unit_price: 500, line_total: 500 },
+          { doll_id: -2, sku: 'CUSTOM', name: 'Custom Plate B', qty: 2, unit_price: 300, line_total: 600 },
+        ],
+        amount_paid: 1100,
+        payment_method: 'UPI',
+        payment_date: new Date().toISOString().slice(0, 10),
+        send_whatsapp: false,
+      },
+    });
+    expect(createRes.status()).toBe(201);
+    const created = await createRes.json();
+    expect(created.total_amount).toBe(1100);
+
+    // Cleanup
+    const delRes = await request.delete(`/api/orders/${created.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(delRes.status()).toBe(200);
+  });
 });
