@@ -118,16 +118,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const balance = Math.max(0, totalAmount - effectivePaid);
 
   const handleAddDoll = () => {
-    setDollRows((prev) => [
-      ...prev,
-      {
-        rowId: Date.now() + Math.floor(Math.random() * 1000),
-        selectedDollId: -1,
-        othersName: '',
-        othersPrice: '',
-        qty: '1',
-      },
-    ]);
+    setDollRows((prev) => {
+      const maxId = prev.reduce((m, r) => Math.max(m, r.rowId), 0);
+      return [
+        ...prev,
+        {
+          rowId: maxId + 1,
+          selectedDollId: -1,
+          othersName: '',
+          othersPrice: '',
+          qty: '1',
+        },
+      ];
+    });
   };
 
   const handleUpdateRow = (

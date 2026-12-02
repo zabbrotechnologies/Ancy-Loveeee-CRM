@@ -338,7 +338,7 @@ async function decrementDollStock(items) {
   for (const item of items) {
     const dollId = Number(item.doll_id);
     const qty = Number(item.qty || 0);
-    if (!dollId || qty <= 0) continue;
+    if (!Number.isInteger(dollId) || dollId <= 0 || qty <= 0) continue;
     if (!pool) {
       const doll = memoryStore.dolls.find((d) => d.id === dollId);
       if (doll) doll.stock_qty = Math.max(0, doll.stock_qty - qty);
@@ -357,7 +357,7 @@ async function restoreDollStock(items) {
   for (const item of items) {
     const dollId = Number(item.doll_id);
     const qty = Number(item.qty || 0);
-    if (!dollId || qty <= 0) continue;
+    if (!Number.isInteger(dollId) || dollId <= 0 || qty <= 0) continue;
     if (!pool) {
       const doll = memoryStore.dolls.find((d) => d.id === dollId);
       if (doll) doll.stock_qty += qty;
@@ -656,7 +656,7 @@ async function createOrderAtomic(data, items, whatsappLogPayload) {
     for (const item of items) {
       const dollId = Number(item.doll_id);
       const qty = Number(item.qty || 0);
-      if (dollId && qty > 0) {
+      if (Number.isInteger(dollId) && dollId > 0 && qty > 0) {
         await client.query(
           'UPDATE dolls SET stock_qty = GREATEST(0, stock_qty - $1) WHERE id = $2',
           [qty, dollId]
@@ -709,7 +709,7 @@ async function deleteOrderAtomic(id) {
     for (const item of existing.items) {
       const dollId = Number(item.doll_id);
       const qty = Number(item.qty || 0);
-      if (dollId && qty > 0) {
+      if (Number.isInteger(dollId) && dollId > 0 && qty > 0) {
         await client.query('UPDATE dolls SET stock_qty = stock_qty + $1 WHERE id = $2', [
           qty,
           dollId,
