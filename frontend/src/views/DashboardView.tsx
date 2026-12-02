@@ -46,7 +46,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const pendingCount = analytics?.balance_due_orders ?? 0;
   const collectionRate = totalOrders > 0 ? (analytics?.collection_rate ?? 0) : 0;
   const lowStockCount = analytics?.low_stock_dolls ?? dolls.filter((d) => d.stock_qty <= 5).length;
-  const hasData = orders.length > 0;
+  const hasData = totalOrders > 0;
 
   // Build real chart dataset from actual orders
   const dataset = useMemo(() => {
@@ -54,7 +54,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const weekLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const quarterLabels = ['Q1', 'Q2', 'Q3', 'Q4'];
 
-    let labels = monthLabels.slice(0, 10);
+    let labels = monthLabels;
     let revenue = new Array(labels.length).fill(0);
     let collected = new Array(labels.length).fill(0);
 
@@ -63,7 +63,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       revenue = new Array(7).fill(0);
       collected = new Array(7).fill(0);
       for (const o of orders) {
+        if (!o.payment_date) continue;
         const d = new Date(`${o.payment_date}T00:00:00`);
+        if (Number.isNaN(d.getTime())) continue;
         const dayIdx = (d.getDay() + 6) % 7; // Mon=0 .. Sun=6
         revenue[dayIdx] += o.total_amount;
         collected[dayIdx] += o.amount_paid;
@@ -74,6 +76,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       collected = new Array(4).fill(0);
       for (const o of orders) {
         const m = Number(String(o.payment_date).slice(5, 7)) - 1;
+        if (Number.isNaN(m) || m < 0 || m > 11) continue;
         const qIdx = Math.min(3, Math.max(0, Math.floor(m / 3)));
         revenue[qIdx] += o.total_amount;
         collected[qIdx] += o.amount_paid;

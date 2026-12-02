@@ -56,7 +56,7 @@ export function App() {
     if (admin) {
       refreshAll().catch(() => {});
     }
-  }, [admin, refreshAll]);
+  }, [admin, activeSection, refreshAll]);
 
   useEffect(() => {
     const onUnauthorized = () => setAdmin(null);

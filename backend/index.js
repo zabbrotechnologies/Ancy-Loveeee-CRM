@@ -372,7 +372,11 @@ app.post('/api/orders', async (req, res) => {
       balance,
       payment_method: String(body.payment_method || 'UPI').trim(),
       payment_date: body.payment_date || today,
-      followup_date: body.followup_date || today,
+      followup_date:
+        body.followup_date ||
+        (balance > 0
+          ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+          : today),
       whatsapp_sent: sendWhatsappConnected,
       reminder_sent: false,
     };
@@ -575,10 +579,9 @@ app.get('/api/analytics', async (req, res) => {
 
     const total_revenue = enriched.reduce((sum, r) => sum + Number(r.amount_paid || 0), 0);
     const pending_receivables = enriched.reduce((sum, r) => sum + Number(r.balance || 0), 0);
+    const denom = total_revenue + pending_receivables;
     const collection_rate =
-      total_revenue + pending_receivables > 0
-        ? Math.round((total_revenue / (total_revenue + pending_receivables)) * 100)
-        : 0;
+      denom > 0 ? Math.min(100, Math.max(0, Math.round((total_revenue / denom) * 100))) : 0;
 
     const typeMap = {};
     const methodMap = {};
