@@ -472,6 +472,111 @@ app.delete('/api/orders/:id', async (req, res) => {
   }
 });
 
+app.post('/api/orders/send-all-whatsapp', async (req, res) => {
+  try {
+    const session = await db.getWhatsappSession();
+    if (!session || session.status !== 'connected') {
+      return res.status(409).json({
+        error: 'WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.',
+      });
+    }
+
+    const orders = await db.listOrders();
+    const unsent = orders.filter((o) => !o.whatsapp_sent);
+    let sentCount = 0;
+    let failedCount = 0;
+
+    for (const order of unsent) {
+      const receiptText = `Thank you, ${order.customer_name}, for choosing Ancy Loveeee Plate Decoration! Please find your invoice attached.`;
+      try {
+        const pdfBuffer = generateInvoicePdfBuffer(order);
+        await whatsapp.sendDocument(
+          order.customer_whatsapp,
+          pdfBuffer,
+          `${order.invoice_no}-Ancy-Loveeee.pdf`,
+          receiptText
+        );
+        await db.updateOrder(order.id, { whatsapp_sent: true });
+        await db.logWhatsappMessage({
+          order_id: order.id,
+          type: 'receipt',
+          phone: order.customer_whatsapp,
+          message: receiptText,
+          status: 'sent',
+        });
+        sentCount += 1;
+      } catch (waErr) {
+        failedCount += 1;
+        await db.logWhatsappMessage({
+          order_id: order.id,
+          type: 'receipt',
+          phone: order.customer_whatsapp,
+          message: `Failed automated invoice ${order.invoice_no}: ${waErr.message}`,
+          status: 'failed',
+        });
+      }
+    }
+
+    res.json({ ok: true, sentCount, failedCount });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/orders/:id/send-whatsapp', async (req, res) => {
+  try {
+    const session = await db.getWhatsappSession();
+    if (!session || session.status !== 'connected') {
+      return res.status(409).json({
+        error: 'WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.',
+      });
+    }
+
+    const order = await db.getOrderById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order record not found.' });
+    }
+
+    const receiptText = `Thank you, ${order.customer_name}, for choosing Ancy Loveeee Plate Decoration! Please find your invoice attached.`;
+    try {
+      const pdfBuffer = generateInvoicePdfBuffer(order);
+      await whatsapp.sendDocument(
+        order.customer_whatsapp,
+        pdfBuffer,
+        `${order.invoice_no}-Ancy-Loveeee.pdf`,
+        receiptText
+      );
+      const updated = await db.updateOrder(order.id, { whatsapp_sent: true });
+      await db.logWhatsappMessage({
+        order_id: order.id,
+        type: 'receipt',
+        phone: order.customer_whatsapp,
+        message: receiptText,
+        status: 'sent',
+      });
+      res.json({
+        ok: true,
+        order: {
+          ...updated,
+          days_remaining: getDaysRemaining(updated.followup_date),
+          status: getOrderStatus(updated),
+        },
+      });
+    } catch (waErr) {
+      await db.logWhatsappMessage({
+        order_id: order.id,
+        type: 'receipt',
+        phone: order.customer_whatsapp,
+        message: `Failed automated invoice ${order.invoice_no}: ${waErr.message}`,
+        status: 'failed',
+      });
+      res.status(502).json({ error: waErr.message || 'Failed to send WhatsApp invoice.' });
+    }
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // WhatsApp Session & Audit Endpoints (Real Baileys QR Linking Only)
 app.get('/api/whatsapp/status', async (req, res) => {
   try {

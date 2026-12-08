@@ -93,6 +93,16 @@ export const api = {
       method: 'DELETE',
     }),
 
+  sendOrderWhatsapp: (id: number) =>
+    request<{ ok: boolean; order: Order }>(`/api/orders/${id}/send-whatsapp`, {
+      method: 'POST',
+    }),
+
+  sendAllOrdersWhatsapp: () =>
+    request<{ ok: boolean; sentCount: number; failedCount: number }>('/api/orders/send-all-whatsapp', {
+      method: 'POST',
+    }),
+
   getWhatsappStatus: () => request<WhatsAppSession>('/api/whatsapp/status'),
 
   generateWhatsappQr: () =>

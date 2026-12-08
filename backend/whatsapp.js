@@ -9,6 +9,41 @@ let activeSocketId = 0;
 let pairingInProgress = false;
 let lastError = null;
 let cachedVersion = null;
+let reconnectAttempts = 0;
+let authBackupTimer = null;
+let sendQueue = Promise.resolve();
+
+const FALLBACK_WA_VERSION = [2, 3000, 1056658690];
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function scheduleAuthBackup() {
+  if (authBackupTimer) clearTimeout(authBackupTimer);
+  authBackupTimer = setTimeout(() => {
+    authBackupTimer = null;
+    db.saveWhatsappAuthSnapshot(AUTH_DIR).catch(() => {});
+  }, 2000);
+}
+
+function enqueueSend(taskFn) {
+  const run = sendQueue.then(taskFn, taskFn);
+  sendQueue = run.catch(() => {});
+  return run;
+}
+
+async function simulateHumanPresence(jid) {
+  if (!sock) return;
+  try {
+    await sock.presenceSubscribe(jid).catch(() => {});
+    await sock.sendPresenceUpdate('composing', jid).catch(() => {});
+    await sleep(600 + Math.floor(Math.random() * 500));
+    await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+  } catch {
+    // Non-fatal; continue sending
+  }
+}
 
 function formatJid(phone) {
   const digits = String(phone || '').replace(/\D/g, '');
@@ -41,25 +76,23 @@ async function initSocket() {
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
+    // Always try fetching the latest WA Web version on socket init so reconnects never get stuck on a stale version
+    try {
+      const fetchVer = fetchLatestWaWebVersion
+        ? () => fetchLatestWaWebVersion({})
+        : () => fetchLatestBaileysVersion();
+      const v = await Promise.race([
+        fetchVer(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 4500)),
+      ]);
+      if (v?.isLatest && Array.isArray(v?.version)) {
+        cachedVersion = v.version;
+      }
+    } catch {
+      // Keep last known good version or fallback if Render datacenter IP is blocked from sw.js
+    }
     if (!cachedVersion) {
-      try {
-        const fetchVer = fetchLatestWaWebVersion
-          ? () => fetchLatestWaWebVersion({})
-          : () => fetchLatestBaileysVersion();
-        const v = await Promise.race([
-          fetchVer(),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 6000)),
-        ]);
-        if (v?.isLatest && Array.isArray(v?.version)) {
-          cachedVersion = v.version;
-        }
-      } catch {
-        // Fallback to known-working live WA Web version if Render datacenter IP is blocked from fetching sw.js
-        cachedVersion = [2, 3000, 1056658690];
-      }
-      if (!cachedVersion) {
-        cachedVersion = [2, 3000, 1056658690];
-      }
+      cachedVersion = FALLBACK_WA_VERSION;
     }
 
     const logger = {
@@ -93,7 +126,7 @@ async function initSocket() {
 
     sock.ev.on('creds.update', async () => {
       await saveCreds();
-      db.saveWhatsappAuthSnapshot(AUTH_DIR).catch(() => {});
+      scheduleAuthBackup();
     });
 
     sock.ev.on('connection.update', async (update) => {
@@ -112,6 +145,7 @@ async function initSocket() {
       if (connection === 'open') {
         lastError = null;
         pairingInProgress = false;
+        reconnectAttempts = 0;
         const phone = extractPhoneFromUser(sock?.user);
         await db.saveWhatsappAuthSnapshot(AUTH_DIR);
         await db.updateWhatsappSession({
@@ -132,6 +166,8 @@ async function initSocket() {
 
         if (loggedOut) {
           sock = null;
+          reconnectAttempts = 0;
+          lastError = 'WhatsApp was unlinked from your phone. Click Generate Pairing QR to re-link.';
           if (fs.existsSync(AUTH_DIR)) {
             fs.rmSync(AUTH_DIR, { recursive: true, force: true });
           }
@@ -147,8 +183,11 @@ async function initSocket() {
             : `${errMsg} (code: ${statusCode || 'none'}, v: ${Array.isArray(cachedVersion) ? cachedVersion.join('.') : 'default'})`;
           const credsExist = fs.existsSync(path.join(AUTH_DIR, 'creds.json'));
           if (credsExist) {
-            // Reconnect immediately on 515 restartRequired after QR scan
-            setTimeout(() => initSocket(), restartRequired ? 50 : 1500);
+            const delayMs = restartRequired
+              ? 100
+              : Math.min(15_000, 1500 * Math.pow(2, reconnectAttempts));
+            reconnectAttempts = Math.min(reconnectAttempts + 1, 5);
+            setTimeout(() => initSocket(), delayMs);
           } else {
             await db.updateWhatsappSession({
               status: 'disconnected',
@@ -233,38 +272,46 @@ async function disconnectSession() {
 }
 
 async function sendMessage(phone, text) {
-  const session = await db.getWhatsappSession();
-  if (!sock || session.status !== 'connected') {
-    throw new Error('WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.');
-  }
-  const jid = formatJid(phone);
-  await Promise.race([
-    sock.sendMessage(jid, { text }),
-    new Promise((_, rej) =>
-      setTimeout(() => rej(new Error('WhatsApp send timed out. Please check connection.')), 12_000)
-    ),
-  ]);
-  return { ok: true, jid };
+  return enqueueSend(async () => {
+    const session = await db.getWhatsappSession();
+    if (!sock || session.status !== 'connected') {
+      throw new Error('WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.');
+    }
+    const jid = formatJid(phone);
+    await simulateHumanPresence(jid);
+    await Promise.race([
+      sock.sendMessage(jid, { text }),
+      new Promise((_, rej) =>
+        setTimeout(() => rej(new Error('WhatsApp send timed out. Please check connection.')), 12_000)
+      ),
+    ]);
+    await sleep(900 + Math.floor(Math.random() * 700));
+    return { ok: true, jid };
+  });
 }
 
 async function sendDocument(phone, buffer, fileName, caption) {
-  const session = await db.getWhatsappSession();
-  if (!sock || session.status !== 'connected') {
-    throw new Error('WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.');
-  }
-  const jid = formatJid(phone);
-  await Promise.race([
-    sock.sendMessage(jid, {
-      document: buffer,
-      mimetype: 'application/pdf',
-      fileName,
-      caption,
-    }),
-    new Promise((_, rej) =>
-      setTimeout(() => rej(new Error('WhatsApp PDF send timed out. Please check connection.')), 15_000)
-    ),
-  ]);
-  return { ok: true, jid };
+  return enqueueSend(async () => {
+    const session = await db.getWhatsappSession();
+    if (!sock || session.status !== 'connected') {
+      throw new Error('WhatsApp is not connected. Scan the QR code in WhatsApp Settings first.');
+    }
+    const jid = formatJid(phone);
+    await simulateHumanPresence(jid);
+    await Promise.race([
+      sock.sendMessage(jid, {
+        document: buffer,
+        mimetype: 'application/pdf',
+        fileName,
+        caption,
+      }),
+      new Promise((_, rej) =>
+        setTimeout(() => rej(new Error('WhatsApp PDF send timed out. Please check connection.')), 15_000)
+      ),
+    ]);
+    await sleep(1200 + Math.floor(Math.random() * 900));
+    return { ok: true, jid };
+  });
 }
 
 function getLastError() {

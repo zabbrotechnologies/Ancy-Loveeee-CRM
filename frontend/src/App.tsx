@@ -13,6 +13,7 @@ import { LoginPage } from './components/LoginPage';
 import { CrmShell } from './components/CrmShell';
 import { DashboardView } from './views/DashboardView';
 import { BillingView } from './views/BillingView';
+import { BillsView } from './views/BillsView';
 import { CustomersView } from './views/CustomersView';
 import { CatalogView } from './views/CatalogView';
 import { PaymentsView } from './views/PaymentsView';
@@ -111,6 +112,15 @@ export function App() {
             onOrderCreated={async () => {
               await refreshAll();
             }}
+            onNavigate={setActiveSection}
+          />
+        )}
+
+        {activeSection === 'bills' && (
+          <BillsView
+            orders={orders}
+            whatsappSession={whatsappSession}
+            onRefresh={refreshAll}
             onNavigate={setActiveSection}
           />
         )}

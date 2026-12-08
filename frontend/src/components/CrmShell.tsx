@@ -37,6 +37,7 @@ const MAIN_NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'billing', label: 'POS & Billing', icon: Receipt },
+  { id: 'bills', label: 'Saved Bills', icon: Receipt },
   { id: 'customers', label: 'Customers', icon: Users },
   { id: 'catalog', label: 'Doll Catalog', icon: Package },
 ];
@@ -54,6 +55,7 @@ const SYSTEM_NAV_ITEMS: {
 const SECTION_TITLES: Record<NavSection, string> = {
   dashboard: 'Dashboard',
   billing: 'POS & Billing',
+  bills: 'Saved Bills',
   customers: 'Customers',
   catalog: 'Doll Catalog',
   payments: 'Payment History',
@@ -64,6 +66,7 @@ const SECTION_TITLES: Record<NavSection, string> = {
 const SWIPE_ORDER: NavSection[] = [
   'dashboard',
   'billing',
+  'bills',
   'customers',
   'catalog',
   'payments',
