@@ -60,10 +60,26 @@ function extractPhoneFromUser(user) {
   return raw ? `+${raw}` : null;
 }
 
+function cleanupSocket() {
+  if (!sock) return;
+  try {
+    sock.ev.removeAllListeners();
+  } catch {
+    // ignore
+  }
+  try {
+    sock.end(undefined);
+  } catch {
+    // ignore
+  }
+  sock = null;
+}
+
 async function initSocket() {
   if (pairingInProgress) return;
   pairingInProgress = true;
   lastError = null;
+  cleanupSocket();
 
   try {
     if (!fs.existsSync(AUTH_DIR)) {
@@ -178,6 +194,7 @@ async function initSocket() {
             qr_data: null,
           });
         } else {
+          cleanupSocket();
           lastError = restartRequired
             ? null
             : `${errMsg} (code: ${statusCode || 'none'}, v: ${Array.isArray(cachedVersion) ? cachedVersion.join('.') : 'default'})`;

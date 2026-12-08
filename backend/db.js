@@ -737,17 +737,21 @@ async function saveWhatsappAuthSnapshot(authDir) {
   if (!pool || !fs.existsSync(authDir)) return;
   try {
     const files = fs.readdirSync(authDir).filter((f) => f.endsWith('.json'));
+    const names = [];
+    const contents = [];
     for (const file of files) {
       const fullPath = path.join(authDir, file);
       if (!fs.statSync(fullPath).isFile()) continue;
-      const content = fs.readFileSync(fullPath, 'utf8');
-      await pool.query(
-        `INSERT INTO whatsapp_auth_files (filename, content, updated_at)
-         VALUES ($1, $2, NOW())
-         ON CONFLICT (filename) DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
-        [file, content]
-      );
+      names.push(file);
+      contents.push(fs.readFileSync(fullPath, 'utf8'));
     }
+    if (names.length === 0) return;
+    await pool.query(
+      `INSERT INTO whatsapp_auth_files (filename, content, updated_at)
+       SELECT f, c, NOW() FROM UNNEST($1::text[], $2::text[]) AS t(f, c)
+       ON CONFLICT (filename) DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
+      [names, contents]
+    );
   } catch (err) {
     console.warn('saveWhatsappAuthSnapshot failed:', err.message);
   }
