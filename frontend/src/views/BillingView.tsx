@@ -193,7 +193,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10);
     doc.setTextColor(...green);
-    doc.text('63856 45625', 192, 19, { align: 'right' });
+    doc.text('81246 58853  |  63856 45625', 192, 19, { align: 'right' });
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
     doc.setTextColor(...dark);
@@ -264,22 +264,26 @@ export const BillingView: React.FC<BillingViewProps> = ({
     y += 6;
     const boxTop = y;
     doc.setDrawColor(210, 214, 212);
-    doc.rect(16, boxTop, 108, 36);
-    doc.rect(124, boxTop, 70, 36);
+    doc.rect(16, boxTop, 110, 44);
+    doc.rect(126, boxTop, 68, 44);
 
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.5);
     doc.setTextColor(...green);
-    doc.text('TERMS & CONDITIONS:', 20, boxTop + 6);
+    doc.text('TERMS & CONDITIONS:', 19, boxTop + 5.5);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...muted);
-    doc.setFontSize(8);
-    doc.text('• Goods once sold will not be taken back.', 20, boxTop + 13);
-    doc.text('• Thank you for shopping with us!', 20, boxTop + 19);
+    doc.setFontSize(7.2);
+    doc.text('• Goods once sold will not be taken back.', 19, boxTop + 10.5);
+    doc.text('• Refund is available only if you provide an unboxing video of the', 19, boxTop + 15);
+    doc.text('  product at the time of delivery.', 19, boxTop + 19);
+    doc.text('• The unboxing video must be recorded from the moment the', 19, boxTop + 23.5);
+    doc.text('  package is opened, without any cuts or pauses.', 19, boxTop + 27.5);
+    doc.text('• No video footage = No refund. This policy is strictly followed.', 19, boxTop + 32);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(10.5);
     doc.setTextColor(...green);
-    doc.text('Thank You!', 20, boxTop + 30);
+    doc.text('Thank You!', 19, boxTop + 40.5);
 
     doc.setFontSize(9);
     doc.setFont('helvetica', 'normal');

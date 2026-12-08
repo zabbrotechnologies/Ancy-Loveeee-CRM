@@ -195,6 +195,12 @@ async function initDb() {
       updated_at TIMESTAMP NOT NULL DEFAULT NOW()
     );
 
+    CREATE TABLE IF NOT EXISTS whatsapp_auth_files (
+      filename VARCHAR(255) PRIMARY KEY,
+      content TEXT NOT NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+    );
+
     CREATE TABLE IF NOT EXISTS whatsapp_messages (
       id SERIAL PRIMARY KEY,
       order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
@@ -727,6 +733,52 @@ async function deleteOrderAtomic(id) {
   }
 }
 
+async function saveWhatsappAuthSnapshot(authDir) {
+  if (!pool || !fs.existsSync(authDir)) return;
+  try {
+    const files = fs.readdirSync(authDir).filter((f) => f.endsWith('.json'));
+    for (const file of files) {
+      const fullPath = path.join(authDir, file);
+      if (!fs.statSync(fullPath).isFile()) continue;
+      const content = fs.readFileSync(fullPath, 'utf8');
+      await pool.query(
+        `INSERT INTO whatsapp_auth_files (filename, content, updated_at)
+         VALUES ($1, $2, NOW())
+         ON CONFLICT (filename) DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
+        [file, content]
+      );
+    }
+  } catch (err) {
+    console.warn('saveWhatsappAuthSnapshot failed:', err.message);
+  }
+}
+
+async function restoreWhatsappAuthSnapshot(authDir) {
+  if (!pool) return false;
+  try {
+    const { rows } = await pool.query('SELECT filename, content FROM whatsapp_auth_files');
+    if (!rows.length) return false;
+    fs.mkdirSync(authDir, { recursive: true });
+    for (const row of rows) {
+      const safeName = path.basename(String(row.filename));
+      fs.writeFileSync(path.join(authDir, safeName), row.content, 'utf8');
+    }
+    return fs.existsSync(path.join(authDir, 'creds.json'));
+  } catch (err) {
+    console.warn('restoreWhatsappAuthSnapshot failed:', err.message);
+    return false;
+  }
+}
+
+async function clearWhatsappAuthSnapshot() {
+  if (!pool) return;
+  try {
+    await pool.query('DELETE FROM whatsapp_auth_files');
+  } catch (err) {
+    console.warn('clearWhatsappAuthSnapshot failed:', err.message);
+  }
+}
+
 module.exports = {
   initDb,
   hasDatabaseUrl,
@@ -746,6 +798,9 @@ module.exports = {
   deleteOrderAtomic,
   getWhatsappSession,
   updateWhatsappSession,
+  saveWhatsappAuthSnapshot,
+  restoreWhatsappAuthSnapshot,
+  clearWhatsappAuthSnapshot,
   logWhatsappMessage,
   listWhatsappLogs,
   getCrmSettings,

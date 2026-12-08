@@ -91,7 +91,10 @@ async function initSocket() {
       getMessage: async () => undefined,
     });
 
-    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', async () => {
+      await saveCreds();
+      db.saveWhatsappAuthSnapshot(AUTH_DIR).catch(() => {});
+    });
 
     sock.ev.on('connection.update', async (update) => {
       if (socketId !== activeSocketId) return;
@@ -110,6 +113,7 @@ async function initSocket() {
         lastError = null;
         pairingInProgress = false;
         const phone = extractPhoneFromUser(sock?.user);
+        await db.saveWhatsappAuthSnapshot(AUTH_DIR);
         await db.updateWhatsappSession({
           status: 'connected',
           phone_number: phone,
@@ -131,6 +135,7 @@ async function initSocket() {
           if (fs.existsSync(AUTH_DIR)) {
             fs.rmSync(AUTH_DIR, { recursive: true, force: true });
           }
+          await db.clearWhatsappAuthSnapshot();
           await db.updateWhatsappSession({
             status: 'disconnected',
             phone_number: null,
@@ -164,6 +169,9 @@ async function initSocket() {
 }
 
 async function restoreIfPaired() {
+  if (!fs.existsSync(path.join(AUTH_DIR, 'creds.json'))) {
+    await db.restoreWhatsappAuthSnapshot(AUTH_DIR);
+  }
   if (fs.existsSync(path.join(AUTH_DIR, 'creds.json'))) {
     await initSocket();
   } else {
@@ -216,6 +224,7 @@ async function disconnectSession() {
   if (fs.existsSync(AUTH_DIR)) {
     fs.rmSync(AUTH_DIR, { recursive: true, force: true });
   }
+  await db.clearWhatsappAuthSnapshot();
   return db.updateWhatsappSession({
     status: 'disconnected',
     phone_number: null,
