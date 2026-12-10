@@ -733,15 +733,22 @@ async function deleteOrderAtomic(id) {
   }
 }
 
+let lastAuthBackupMs = 0;
+
 async function saveWhatsappAuthSnapshot(authDir) {
   if (!pool || !fs.existsSync(authDir)) return;
   try {
     const files = fs.readdirSync(authDir).filter((f) => f.endsWith('.json'));
     const names = [];
     const contents = [];
+    let newestMtime = lastAuthBackupMs;
     for (const file of files) {
       const fullPath = path.join(authDir, file);
-      if (!fs.statSync(fullPath).isFile()) continue;
+      const stat = fs.statSync(fullPath);
+      if (!stat.isFile()) continue;
+      // Only upload creds.json or files modified since last snapshot to minimize DB egress/bandwidth
+      if (file !== 'creds.json' && stat.mtimeMs <= lastAuthBackupMs) continue;
+      if (stat.mtimeMs > newestMtime) newestMtime = stat.mtimeMs;
       names.push(file);
       contents.push(fs.readFileSync(fullPath, 'utf8'));
     }
@@ -752,6 +759,7 @@ async function saveWhatsappAuthSnapshot(authDir) {
        ON CONFLICT (filename) DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
       [names, contents]
     );
+    lastAuthBackupMs = newestMtime;
   } catch (err) {
     console.warn('saveWhatsappAuthSnapshot failed:', err.message);
   }

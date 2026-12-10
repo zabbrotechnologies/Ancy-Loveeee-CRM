@@ -2,14 +2,14 @@ const fs = require('fs');
 const path = require('path');
 const { jsPDF } = require('jspdf');
 
-const HEADER_IMG_PATH = path.join(__dirname, 'assets', 'invoice-header.png');
-const FOOTER_IMG_PATH = path.join(__dirname, 'assets', 'invoice-footer.png');
+const HEADER_IMG_PATH = path.join(__dirname, 'assets', 'invoice-header.jpg');
+const FOOTER_IMG_PATH = path.join(__dirname, 'assets', 'invoice-footer.jpg');
 
 const headerBase64 = fs.existsSync(HEADER_IMG_PATH)
-  ? `data:image/png;base64,${fs.readFileSync(HEADER_IMG_PATH).toString('base64')}`
+  ? `data:image/jpeg;base64,${fs.readFileSync(HEADER_IMG_PATH).toString('base64')}`
   : null;
 const footerBase64 = fs.existsSync(FOOTER_IMG_PATH)
-  ? `data:image/png;base64,${fs.readFileSync(FOOTER_IMG_PATH).toString('base64')}`
+  ? `data:image/jpeg;base64,${fs.readFileSync(FOOTER_IMG_PATH).toString('base64')}`
   : null;
 
 /**
@@ -25,7 +25,7 @@ function generateInvoicePdfBuffer(order) {
 
   // Top Banner Image (from ancy_loveeeeee_invoice_final.docx)
   if (headerBase64) {
-    doc.addImage(headerBase64, 'PNG', 0, 0, 210, 50);
+    doc.addImage(headerBase64, 'JPEG', 0, 0, 210, 50);
   } else {
     doc.setFillColor(...green);
     doc.rect(0, 0, 210, 4, 'F');
@@ -177,7 +177,7 @@ function generateInvoicePdfBuffer(order) {
 
   // Bottom Footer Banner Image (from ancy_loveeeeee_invoice_final.docx)
   if (footerBase64) {
-    doc.addImage(footerBase64, 'PNG', 0, 272, 210, 25);
+    doc.addImage(footerBase64, 'JPEG', 0, 272, 210, 25);
   } else {
     doc.setFillColor(...gold);
     doc.rect(0, 289, 210, 1.5, 'F');

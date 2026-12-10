@@ -9,6 +9,7 @@ let activeSocketId = 0;
 let pairingInProgress = false;
 let lastError = null;
 let cachedVersion = null;
+let lastVersionFetchAt = 0;
 let reconnectAttempts = 0;
 let authBackupTimer = null;
 let sendQueue = Promise.resolve();
@@ -92,20 +93,24 @@ async function initSocket() {
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
-    // Always try fetching the latest WA Web version on socket init so reconnects never get stuck on a stale version
-    try {
-      const fetchVer = fetchLatestWaWebVersion
-        ? () => fetchLatestWaWebVersion({})
-        : () => fetchLatestBaileysVersion();
-      const v = await Promise.race([
-        fetchVer(),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 4500)),
-      ]);
-      if (v?.isLatest && Array.isArray(v?.version)) {
-        cachedVersion = v.version;
+    // Fetch latest WA Web version at most once every 12 hours to save outbound bandwidth (sw.js is ~1.5MB)
+    const TWELVE_HOURS = 12 * 60 * 60 * 1000;
+    if (!cachedVersion || Date.now() - lastVersionFetchAt > TWELVE_HOURS) {
+      try {
+        const fetchVer = fetchLatestWaWebVersion
+          ? () => fetchLatestWaWebVersion({})
+          : () => fetchLatestBaileysVersion();
+        const v = await Promise.race([
+          fetchVer(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('version timeout')), 4500)),
+        ]);
+        if (v?.isLatest && Array.isArray(v?.version)) {
+          cachedVersion = v.version;
+        }
+        lastVersionFetchAt = Date.now();
+      } catch {
+        lastVersionFetchAt = Date.now();
       }
-    } catch {
-      // Keep last known good version or fallback if Render datacenter IP is blocked from sw.js
     }
     if (!cachedVersion) {
       cachedVersion = FALLBACK_WA_VERSION;
