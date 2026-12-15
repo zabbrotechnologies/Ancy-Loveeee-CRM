@@ -96,22 +96,18 @@ function generateInvoicePdfBuffer(order) {
   doc.setTextColor(...dark);
 
   const items = Array.isArray(order.items) ? order.items : [];
-  const totalRows = Math.max(10, items.length);
-  for (let idx = 0; idx < totalRows; idx++) {
-    const item = items[idx];
+  items.forEach((item, idx) => {
     doc.setDrawColor(225, 228, 226);
-    doc.rect(16, y, 178, 8);
+    doc.rect(16, y, 178, 8.5);
     doc.setTextColor(...muted);
-    doc.text(String(idx + 1), 20, y + 5.5);
-    if (item) {
-      doc.setTextColor(...dark);
-      doc.text(String(item.name || 'Doll Item').slice(0, 46), 34, y + 5.5);
-      doc.text(String(item.qty || 1), 132, y + 5.5, { align: 'right' });
-      doc.text(Number(item.unit_price || 0).toLocaleString('en-IN'), 162, y + 5.5, { align: 'right' });
-      doc.text(Number(item.line_total || 0).toLocaleString('en-IN'), 191, y + 5.5, { align: 'right' });
-    }
-    y += 8;
-  }
+    doc.text(String(idx + 1), 20, y + 5.8);
+    doc.setTextColor(...dark);
+    doc.text(String(item.name || 'Doll Item').slice(0, 46), 34, y + 5.8);
+    doc.text(String(item.qty || 1), 132, y + 5.8, { align: 'right' });
+    doc.text(Number(item.unit_price || 0).toLocaleString('en-IN'), 162, y + 5.8, { align: 'right' });
+    doc.text(Number(item.line_total || 0).toLocaleString('en-IN'), 191, y + 5.8, { align: 'right' });
+    y += 8.5;
+  });
 
   // Terms & Totals Section
   y += 5;
