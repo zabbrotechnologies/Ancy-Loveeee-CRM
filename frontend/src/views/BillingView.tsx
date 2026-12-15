@@ -274,12 +274,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...muted);
     doc.setFontSize(7.2);
-    doc.text('• Goods once sold will not be taken back.', 19, boxTop + 10.5);
+    doc.text('• 81246 58853 , 63856 45625 for contact and payment', 19, boxTop + 10.5);
     doc.text('• Refund is available only if you provide an unboxing video of the', 19, boxTop + 15);
     doc.text('  product at the time of delivery.', 19, boxTop + 19);
     doc.text('• The unboxing video must be recorded from the moment the', 19, boxTop + 23.5);
     doc.text('  package is opened, without any cuts or pauses.', 19, boxTop + 27.5);
-    doc.text('• No video footage = No refund. This policy is strictly followed.', 19, boxTop + 32);
+    doc.text('• Delivery of the product takes 5 - 7 business days', 19, boxTop + 32);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(...green);
