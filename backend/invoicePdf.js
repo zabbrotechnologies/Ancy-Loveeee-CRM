@@ -109,9 +109,8 @@ function generateInvoicePdfBuffer(order) {
     y += 8.5;
   });
 
-  // Terms & Totals Section
-  y += 5;
-  const boxTop = y;
+  // Terms & Totals Section — always anchored at the bottom above the footer banner
+  const boxTop = Math.max(y + 6, 222);
   doc.setDrawColor(210, 214, 212);
   doc.rect(16, boxTop, 110, 44);
   doc.rect(126, boxTop, 68, 44);

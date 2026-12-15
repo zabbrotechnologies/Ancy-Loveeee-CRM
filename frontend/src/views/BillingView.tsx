@@ -261,8 +261,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
       y += 8.5;
     });
 
-    y += 6;
-    const boxTop = y;
+    // Anchor Terms & Totals at bottom above the footer banner
+    const boxTop = Math.max(y + 6, 222);
     doc.setDrawColor(210, 214, 212);
     doc.rect(16, boxTop, 110, 44);
     doc.rect(126, boxTop, 68, 44);
