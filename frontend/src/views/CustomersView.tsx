@@ -54,7 +54,8 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
         o.customer_name.toLowerCase().includes(effectiveSearch) ||
         o.customer_whatsapp.toLowerCase().includes(effectiveSearch) ||
         o.invoice_no.toLowerCase().includes(effectiveSearch) ||
-        o.doll_summary.toLowerCase().includes(effectiveSearch);
+        o.doll_summary.toLowerCase().includes(effectiveSearch) ||
+        (o.address || '').toLowerCase().includes(effectiveSearch);
       const matchesType = typeFilter === 'All' || o.order_type === typeFilter;
       const matchesStatus = statusFilter === 'All' || o.status === statusFilter;
       return matchesQ && matchesType && matchesStatus;
@@ -154,6 +155,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
             <thead className="border-b border-white/80 text-xs font-medium text-[#7D7D84]">
               <tr>
                 <th className="pb-3 pr-4">Customer</th>
+                <th className="pb-3 pr-4">Address</th>
                 <th className="pb-3 pr-4">Dolls Purchased</th>
                 <th className="pb-3 pr-4">Order Type</th>
                 <th className="pb-3 pr-4">Payment</th>
@@ -184,6 +186,9 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
                           </p>
                         </div>
                       </div>
+                    </td>
+                    <td className="max-w-[200px] py-3 pr-4 text-xs text-[#55555C]">
+                      {o.address || '-'}
                     </td>
                     <td className="py-3 pr-4 text-xs text-[#55555C]">{o.doll_summary}</td>
                     <td className="py-3 pr-4 text-xs text-[#7D7D84]">{o.order_type}</td>
@@ -248,7 +253,7 @@ export const CustomersView: React.FC<CustomersViewProps> = ({
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-xs text-[#7D7D84]">
+                  <td colSpan={8} className="py-8 text-center text-xs text-[#7D7D84]">
                     No customer orders match the current filters.
                   </td>
                 </tr>
