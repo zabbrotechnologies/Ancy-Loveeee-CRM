@@ -746,8 +746,8 @@ async function saveWhatsappAuthSnapshot(authDir) {
       const fullPath = path.join(authDir, file);
       const stat = fs.statSync(fullPath);
       if (!stat.isFile()) continue;
-      // Only upload creds.json or files modified since last snapshot to minimize DB egress/bandwidth
-      if (file !== 'creds.json' && stat.mtimeMs <= lastAuthBackupMs) continue;
+      // Only upload files actually modified since last snapshot (prevents redundant DB egress)
+      if (stat.mtimeMs <= lastAuthBackupMs) continue;
       if (stat.mtimeMs > newestMtime) newestMtime = stat.mtimeMs;
       names.push(file);
       contents.push(fs.readFileSync(fullPath, 'utf8'));

@@ -22,10 +22,11 @@ function sleep(ms) {
 
 function scheduleAuthBackup() {
   if (authBackupTimer) clearTimeout(authBackupTimer);
+  // Batch rapid Baileys creds/key updates into at most 1 DB sync per minute (cuts outbound bandwidth)
   authBackupTimer = setTimeout(() => {
     authBackupTimer = null;
     db.saveWhatsappAuthSnapshot(AUTH_DIR).catch(() => {});
-  }, 2000);
+  }, 60_000);
 }
 
 function enqueueSend(taskFn) {
@@ -93,9 +94,9 @@ async function initSocket() {
 
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
 
-    // Fetch latest WA Web version at most once every 12 hours to save outbound bandwidth (sw.js is ~1.5MB)
-    const TWELVE_HOURS = 12 * 60 * 60 * 1000;
-    if (!cachedVersion || Date.now() - lastVersionFetchAt > TWELVE_HOURS) {
+    // Fetch latest WA Web version at most once every 7 days to stay well under 1 GB/month bandwidth (sw.js is ~1.5MB)
+    const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+    if (!cachedVersion || Date.now() - lastVersionFetchAt > SEVEN_DAYS) {
       try {
         const fetchVer = fetchLatestWaWebVersion
           ? () => fetchLatestWaWebVersion({})
@@ -134,14 +135,16 @@ async function initSocket() {
       printQRInTerminal: false,
       logger,
       browser: baileys.Browsers?.ubuntu?.('Chrome') || ['Ubuntu', 'Chrome', '20.0.04'],
-      // Skip heavy chat history sync so phone finishes linking in 1-2s
+      // Skip heavy chat history, group chats, broadcasts, and status updates to save bandwidth & RAM
       syncFullHistory: false,
       shouldSyncHistoryMessage: () => false,
+      shouldIgnoreJid: (jid) =>
+        Boolean(jid && (jid.endsWith('@g.us') || jid.endsWith('@broadcast') || jid === 'status@broadcast')),
       markOnlineOnConnect: false,
       generateHighQualityLinkPreview: false,
       connectTimeoutMs: 15_000,
       defaultQueryTimeoutMs: 15_000,
-      keepAliveIntervalMs: 25_000,
+      keepAliveIntervalMs: 60_000,
       getMessage: async () => undefined,
     });
 
